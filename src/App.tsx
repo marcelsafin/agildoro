@@ -1,10 +1,11 @@
-import React, { useState, Suspense } from 'react';
+import React, { useState, useCallback, Suspense } from 'react';
 import { useProjectData } from './hooks/useProjectData';
 import { useTimer } from './hooks/useTimer';
 import { Navigation } from './components/Navigation';
 import { CreateProjectModal } from './components/CreateProjectModal';
 import { MiniTimer } from './components/MiniTimer';
-import { ViewType } from './types';
+import { computeElapsedWorkMinutes } from './utils/formatTime';
+import { DEFAULT_TIMER_SESSION, POMODORO_TIME, clampRemainingSeconds } from './utils/storage';
 
 // Lazy load views for performance
 const KanbanView = React.lazy(() =>
@@ -19,7 +20,11 @@ function App() {
     projects,
     activeProjectId,
     activeTaskId,
+    currentView,
+    timerSession,
     setActiveProjectId,
+    setCurrentView,
+    setTimerSession,
     createProject,
     deleteProject,
     addTask,
@@ -32,30 +37,65 @@ function App() {
     updateSubtaskTitle,
     moveTask,
     setActiveTaskId,
-    addTimeBudget,
+    logTaskTime,
     updateProjectTitle,
   } = useProjectData();
 
-  const [currentView, setCurrentView] = useState<ViewType>('kanban');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Sidebar is open in kanban mode, closed in timer mode
   const isSidebarOpen = currentView === 'kanban';
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || null;
+  const activeTaskProject = activeTaskId
+    ? projects.find((p) => p.tasks.some((t) => t.id === activeTaskId)) || undefined
+    : undefined;
+  const activeTask = activeTaskProject?.tasks.find((t) => t.id === activeTaskId);
 
-  const handleSequenceComplete = () => {
-    if (activeTaskId) {
-      updateTaskStatus(activeTaskId, 'done');
-      setActiveTaskId(null);
-      setCurrentView('kanban');
+  const handleSessionComplete = useCallback(
+    (mins: number) => {
+      if (activeTaskId) {
+        logTaskTime(activeTaskId, mins);
+      }
+    },
+    [activeTaskId, logTaskTime]
+  );
+
+  const handleSequenceComplete = useCallback(() => {
+    if (!activeTaskId) {
+      setTimerSession(() => ({ ...DEFAULT_TIMER_SESSION }));
     }
-  };
+  }, [activeTaskId, setTimerSession]);
 
   const timer = useTimer({
-    onSessionComplete: (mins) => addTimeBudget(mins),
+    session: timerSession,
+    onSessionChange: setTimerSession,
+    onSessionComplete: handleSessionComplete,
     onSequenceComplete: handleSequenceComplete,
   });
+
+  const commitElapsedWorkTime = useCallback(
+    (taskId: string | null) => {
+      if (
+        !taskId ||
+        timerSession.mode !== 'work' ||
+        timerSession.cycleComplete ||
+        timerSession.workCredited
+      ) {
+        return;
+      }
+
+      const effectiveRemainingSeconds =
+        timerSession.isActive && timerSession.endTimeMs !== null
+          ? clampRemainingSeconds((timerSession.endTimeMs - Date.now()) / 1000, 'work')
+          : timerSession.remainingSeconds;
+      const elapsedMinutes = computeElapsedWorkMinutes(POMODORO_TIME, effectiveRemainingSeconds);
+      if (elapsedMinutes > 0) {
+        logTaskTime(taskId, elapsedMinutes);
+      }
+    },
+    [timerSession, logTaskTime]
+  );
 
   const handleStartFocus = (taskId: string) => {
     const targetTask = projects.flatMap((p) => p.tasks).find((t) => t.id === taskId);
@@ -68,27 +108,52 @@ function App() {
       return;
     }
 
+    if (activeTaskId) {
+      commitElapsedWorkTime(activeTaskId);
+    }
+
     setActiveTaskId(taskId);
     setCurrentView('timer');
     timer.resetTimer(true);
   };
 
   const handleAddAndFocus = (title: string) => {
+    if (activeTaskId) {
+      commitElapsedWorkTime(activeTaskId);
+    }
     const newTaskId = addTask(title, 'in-progress');
     setActiveTaskId(newTaskId);
     setCurrentView('timer');
     timer.resetTimer(true);
   };
 
-  const handleDeleteProject = (projectId: string) => {
-    const deletedProject = projects.find((p) => p.id === projectId);
-    if (activeTaskId && deletedProject?.tasks.some((t) => t.id === activeTaskId)) {
-      timer.resetTimer();
+  const handleContinueFocus = () => {
+    timer.resetTimer(true);
+  };
+
+  const handleMarkDone = () => {
+    if (activeTaskId) {
+      updateTaskStatus(activeTaskId, 'done');
     }
+    timer.resetTimer(false);
+    setActiveTaskId(null);
+    setCurrentView('kanban');
+  };
+
+  const handleStopSession = () => {
+    commitElapsedWorkTime(activeTaskId);
+    timer.resetTimer(false);
+    setActiveTaskId(null);
+    setCurrentView('kanban');
+  };
+
+  const handleDeleteProject = (projectId: string) => {
     deleteProject(projectId);
   };
 
-  const activeTask = projects.flatMap((p) => p.tasks).find((t) => t.id === activeTaskId);
+  const handleDeleteTask = (taskId: string) => {
+    deleteTask(taskId);
+  };
 
   const openTasks = React.useMemo(() => {
     const sourceTasks = activeProject ? activeProject.tasks : projects.flatMap((p) => p.tasks);
@@ -96,6 +161,9 @@ function App() {
     const todo = sourceTasks.filter((t) => t.status === 'todo');
     return [...inProgress, ...todo];
   }, [activeProject, projects]);
+
+  const isViewingActiveTaskProject =
+    !!activeProject && !!activeTaskProject && activeProject.id === activeTaskProject.id;
 
   return (
     <div className="flex h-screen bg-black text-zinc-100 font-sans selection:bg-blue-500/30">
@@ -122,6 +190,7 @@ function App() {
             mode={timer.mode}
             isActive={timer.isActive}
             taskTitle={activeTask.title}
+            cycleComplete={timer.cycleComplete}
             onClick={() => setCurrentView('timer')}
             onToggleTimer={timer.toggleTimer}
           />
@@ -139,12 +208,7 @@ function App() {
                 project={activeProject}
                 onAddTask={addTask}
                 onAddAndFocus={handleAddAndFocus}
-                onDelete={(taskId) => {
-                  if (taskId === activeTaskId) {
-                    timer.resetTimer();
-                  }
-                  deleteTask(taskId);
-                }}
+                onDelete={handleDeleteTask}
                 onAddSubtask={addSubtask}
                 onToggleSubtask={toggleSubtask}
                 onDeleteSubtask={deleteSubtask}
@@ -155,13 +219,17 @@ function App() {
                 onStartFocus={handleStartFocus}
                 onMoveTask={(taskId, newStatus, targetIndex) => {
                   if (taskId === activeTaskId && newStatus === 'done') {
-                    timer.resetTimer();
+                    commitElapsedWorkTime(activeTaskId);
+                    timer.resetTimer(false);
                     setActiveTaskId(null);
                   }
                   moveTask(taskId, newStatus, targetIndex);
                 }}
                 currentSessionMinutes={
-                  timer.mode === 'work' && activeTask
+                  isViewingActiveTaskProject &&
+                  timer.mode === 'work' &&
+                  !timer.cycleComplete &&
+                  activeTask
                     ? Math.max(0, (timer.totalDuration - timer.timeLeft) / 60)
                     : 0
                 }
@@ -181,20 +249,21 @@ function App() {
           ) : currentView === 'timer' ? (
             <TimerView
               activeTask={activeTask}
+              activeProject={activeTaskProject}
               openTasks={openTasks}
               timeLeft={timer.timeLeft}
               isActive={timer.isActive}
               mode={timer.mode}
               totalDuration={timer.totalDuration}
+              cycleComplete={timer.cycleComplete}
+              lastLoggedMinutes={timer.lastLoggedMinutes}
               onToggleTimer={timer.toggleTimer}
+              onContinueFocus={handleContinueFocus}
+              onMarkDone={handleMarkDone}
               onSelectTask={handleStartFocus}
               onAddSubtask={addSubtask}
               onToggleSubtask={toggleSubtask}
-              onClearActiveTask={() => {
-                timer.resetTimer();
-                setActiveTaskId(null);
-                setCurrentView('kanban');
-              }}
+              onClearActiveTask={handleStopSession}
               onClose={() => setCurrentView('kanban')}
             />
           ) : null}

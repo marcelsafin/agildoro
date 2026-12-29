@@ -13,6 +13,7 @@ export interface Task {
   status: TaskStatus;
   createdAt: number;
   subtasks: Subtask[];
+  timeSpentMinutes?: number;
 }
 
 export interface Project {
@@ -25,8 +26,25 @@ export interface Project {
 
 export type ViewType = 'kanban' | 'timer';
 
+export type TimerMode = 'work' | 'break';
+
+export interface TimerSession {
+  mode: TimerMode;
+  isActive: boolean;
+  endTimeMs: number | null;
+  remainingSeconds: number;
+  workCredited: boolean;
+  cycleComplete: boolean;
+  lastLoggedMinutes: number;
+}
+
 export interface AppState {
+  version: number;
   projects: Project[];
+  activeProjectId: string | null;
+  activeTaskId: string | null;
+  currentView: ViewType;
+  timerSession: TimerSession;
 }
 
 export interface CreateProjectModalProps {
@@ -66,6 +84,7 @@ export interface MiniTimerProps {
   mode: 'work' | 'break';
   isActive: boolean;
   taskTitle: string;
+  cycleComplete?: boolean;
   onClick: () => void;
   onToggleTimer: () => void;
 }
@@ -84,12 +103,17 @@ export interface NavigationProps {
 
 export interface TimerViewProps {
   activeTask?: Task;
+  activeProject?: Project;
   openTasks?: Task[];
   timeLeft: number;
   isActive: boolean;
   mode: 'work' | 'break';
   totalDuration: number;
+  cycleComplete: boolean;
+  lastLoggedMinutes: number;
   onToggleTimer: () => void;
+  onContinueFocus: () => void;
+  onMarkDone: () => void;
   onSelectTask?: (taskId: string) => void;
   onAddSubtask?: (taskId: string, title: string) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
@@ -108,6 +132,8 @@ export interface ConfirmModalProps {
 }
 
 export interface UseTimerProps {
+  session?: TimerSession;
+  onSessionChange?: (updater: (prev: TimerSession) => TimerSession) => void;
   onSessionComplete?: (minutes: number) => void;
   onSequenceComplete?: () => void;
 }
