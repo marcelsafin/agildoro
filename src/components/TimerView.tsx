@@ -1,14 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { TimerViewProps } from '../types';
+import { formatDuration } from '../utils/formatTime';
 
 export const TimerView: React.FC<TimerViewProps> = ({
   activeTask,
+  activeProject,
   openTasks = [],
   timeLeft,
   isActive,
   mode,
   totalDuration,
+  cycleComplete,
+  lastLoggedMinutes,
   onToggleTimer,
+  onContinueFocus,
+  onMarkDone,
   onSelectTask,
   onAddSubtask,
   onToggleSubtask,
@@ -70,6 +76,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
   const subtasks = activeTask?.subtasks ?? [];
   const completedSubtasksCount = subtasks.filter((st) => st.completed).length;
+  const taskLoggedMinutes = activeTask?.timeSpentMinutes ?? 0;
 
   return (
     <div className="h-full w-full relative flex flex-col overflow-hidden">
@@ -81,42 +88,57 @@ export const TimerView: React.FC<TimerViewProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 mb-0.5">
                 Current Task
               </span>
-              {onSelectTask ? (
-                <button
-                  type="button"
-                  onClick={() => setIsTaskPickerOpen((prev) => !prev)}
-                  aria-expanded={isTaskPickerOpen}
-                  aria-haspopup="listbox"
-                  className={`flex items-center gap-2 text-left rounded-lg transition-colors cursor-pointer group ${
-                    activeTask
-                      ? 'text-sm lg:text-xs font-medium lg:font-semibold text-blue-500 hover:text-blue-400 py-0.5'
-                      : 'text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700 px-3 py-1.5 mt-0.5'
-                  }`}
-                >
-                  <span className="truncate max-w-[220px] sm:max-w-[360px]">
-                    {activeTask?.title || 'Select a task'}
-                  </span>
-                  <svg
-                    className={`w-3.5 h-3.5 shrink-0 text-zinc-500 group-hover:text-zinc-300 transition-transform duration-200 ${
-                      isTaskPickerOpen ? 'rotate-180' : ''
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                {onSelectTask ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsTaskPickerOpen((prev) => !prev)}
+                    aria-expanded={isTaskPickerOpen}
+                    aria-haspopup="listbox"
+                    className={`flex items-center gap-2 text-left rounded-lg transition-colors cursor-pointer group ${
+                      activeTask
+                        ? 'text-sm lg:text-xs font-medium lg:font-semibold text-blue-500 hover:text-blue-400 py-0.5'
+                        : 'text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700 px-3 py-1.5 mt-0.5'
                     }`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </button>
-              ) : (
-                <span className="text-sm lg:text-xs font-medium lg:font-semibold text-blue-500 truncate max-w-[240px] sm:max-w-[400px]">
-                  {activeTask?.title || 'None'}
-                </span>
-              )}
+                    <span className="truncate max-w-[200px] sm:max-w-[360px]">
+                      {activeTask?.title || 'Select a task'}
+                    </span>
+                    <svg
+                      className={`w-3.5 h-3.5 shrink-0 text-zinc-500 group-hover:text-zinc-300 transition-transform duration-200 ${
+                        isTaskPickerOpen ? 'rotate-180' : ''
+                      }`}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </button>
+                ) : (
+                  <span className="text-sm lg:text-xs font-medium lg:font-semibold text-blue-500 truncate max-w-[220px] sm:max-w-[400px]">
+                    {activeTask?.title || 'None'}
+                  </span>
+                )}
+                {activeTask && (
+                  <span className="text-xs text-zinc-500 font-normal tabular-nums">
+                    {formatDuration(taskLoggedMinutes)} logged
+                  </span>
+                )}
+                {activeProject && (
+                  <span className="hidden sm:inline text-xs text-zinc-600 font-normal tabular-nums">
+                    {activeProject.title} · {formatDuration(activeProject.timeSpentMinutes)}
+                    {activeProject.totalTimeMinutes && activeProject.totalTimeMinutes > 0
+                      ? ` / ${formatDuration(activeProject.totalTimeMinutes)}`
+                      : ' logged'}
+                  </span>
+                )}
+              </div>
             </div>
 
             {isTaskPickerOpen && onSelectTask && (
@@ -266,60 +288,98 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
         {/* Center: Hero Timer Display */}
         <div className="flex-1 flex flex-col items-center justify-center py-4 lg:py-0 relative">
-          <div className="relative w-60 h-60 sm:w-72 sm:h-72 lg:w-80 lg:h-80 flex items-center justify-center mb-7 lg:mb-12 flex-shrink-0">
-            <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r={radius}
-                stroke="#18181b"
-                strokeWidth="0.5"
-                fill="transparent"
-              />
-              <circle
-                cx="50"
-                cy="50"
-                r={radius}
-                stroke="currentColor"
-                strokeWidth="1"
-                fill="transparent"
-                strokeDasharray={circumference}
-                strokeDashoffset={offset}
-                strokeLinecap="round"
-                className={`${mode === 'work' ? 'text-blue-500' : 'text-emerald-500'} transition-all duration-1000 ease-linear`}
-              />
-            </svg>
-
-            <div className="text-center z-10 select-none">
-              <div className="text-[56px] sm:text-[68px] lg:text-[80px] font-extralight tabular-nums text-white leading-none tracking-tighter">
-                {formatTime(timeLeft)}
+          {cycleComplete ? (
+            <>
+              <div className="cycle-complete-ring w-64 h-64 sm:w-[296px] sm:h-[296px] lg:w-[312px] lg:h-[312px] flex-shrink-0">
+                <div className="cycle-complete-ring-inner flex flex-col items-center justify-center text-center px-6 select-none">
+                  <div className="text-[52px] sm:text-[64px] lg:text-[68px] font-extralight tracking-tight leading-none tabular-nums text-white">
+                    {formatTime(timeLeft)}
+                  </div>
+                  <div className="mt-3.5 text-[11px] font-medium tracking-[0.22em] uppercase text-emerald-400">
+                    Cycle Complete
+                  </div>
+                  <p className="mt-2 text-[11px] font-normal text-zinc-500 tracking-wide">
+                    +{formatDuration(lastLoggedMinutes)} logged
+                    {activeProject ? ` to ${activeProject.title}` : ''}
+                  </p>
+                </div>
               </div>
-              <div
-                className={`text-[10px] font-bold uppercase tracking-[0.22em] lg:tracking-[0.4em] mt-3 lg:mt-6 transition-colors duration-500 ${mode === 'work' ? 'text-blue-500/70 lg:text-blue-500/40' : 'text-emerald-500/70 lg:text-emerald-500/40'}`}
-              >
-                {isActive ? (mode === 'work' ? 'Focusing' : 'Resting') : 'Paused'}
-              </div>
-            </div>
-          </div>
 
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={onToggleTimer}
-              aria-label={isActive ? 'Pause timer' : 'Start timer'}
-              className="w-14 h-14 lg:w-16 lg:h-16 rounded-full bg-zinc-950/80 lg:bg-transparent border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 transition-all duration-300 active:scale-95 cursor-pointer"
-            >
-              {isActive ? (
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+              <div className="mt-8 sm:mt-11 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={onContinueFocus}
+                  className="px-6 sm:px-7 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-[13px] font-medium tracking-wide transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/50 cursor-pointer"
+                >
+                  Continue Focus
+                </button>
+                <button
+                  type="button"
+                  onClick={onMarkDone}
+                  className="px-6 sm:px-7 py-2.5 rounded-full bg-transparent border border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900/50 text-zinc-300 hover:text-white text-[13px] font-medium tracking-wide transition-colors focus:outline-none focus:ring-2 focus:ring-zinc-700 cursor-pointer"
+                >
+                  Mark Done
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="relative w-60 h-60 sm:w-72 sm:h-72 lg:w-80 lg:h-80 flex items-center justify-center mb-7 lg:mb-12 flex-shrink-0">
+                <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={radius}
+                    stroke="#18181b"
+                    strokeWidth="0.5"
+                    fill="transparent"
+                  />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={radius}
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    fill="transparent"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={offset}
+                    strokeLinecap="round"
+                    className={`${mode === 'work' ? 'text-blue-500' : 'text-emerald-500'} transition-all duration-1000 ease-linear`}
+                  />
                 </svg>
-              ) : (
-                <svg className="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              )}
-            </button>
-          </div>
+
+                <div className="text-center z-10 select-none">
+                  <div className="text-[56px] sm:text-[68px] lg:text-[80px] font-extralight tabular-nums text-white leading-none tracking-tighter">
+                    {formatTime(timeLeft)}
+                  </div>
+                  <div
+                    className={`text-[10px] font-bold uppercase tracking-[0.22em] lg:tracking-[0.4em] mt-3 lg:mt-6 transition-colors duration-500 ${mode === 'work' ? 'text-blue-500/70 lg:text-blue-500/40' : 'text-emerald-500/70 lg:text-emerald-500/40'}`}
+                  >
+                    {isActive ? (mode === 'work' ? 'Focusing' : 'Resting') : 'Paused'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  onClick={onToggleTimer}
+                  aria-label={isActive ? 'Pause timer' : 'Start timer'}
+                  className="w-14 h-14 lg:w-16 lg:h-16 rounded-full bg-zinc-950/80 lg:bg-transparent border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 transition-all duration-300 active:scale-95 cursor-pointer"
+                >
+                  {isActive ? (
+                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+                    </svg>
+                  ) : (
+                    <svg className="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </>
+          )}
 
           {/* Inline Collapsible Checklist (Mobile & Tablet < 1024px) */}
           {activeTask && (
@@ -448,7 +508,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
       {/* Bottom Footer Area */}
       <div className="h-[72px] lg:h-[81px] flex-shrink-0 flex items-center justify-center relative">
         <div className="w-full max-w-6xl mx-auto flex justify-center">
-          {onClearActiveTask && activeTask && (
+          {!cycleComplete && onClearActiveTask && activeTask && (
             <button
               type="button"
               onClick={onClearActiveTask}

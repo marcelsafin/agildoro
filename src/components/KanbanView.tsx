@@ -1,6 +1,7 @@
 import React from 'react';
 import { TaskStatus, KanbanViewProps } from '../types';
 import { ConfirmModal } from './ConfirmModal';
+import { formatDuration } from '../utils/formatTime';
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'todo', label: 'To Do' },
@@ -180,14 +181,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     const spentMinutes = project.timeSpentMinutes + (currentSessionMinutes || 0);
     const totalMinutes = project.totalTimeMinutes;
 
-    const formatTime = (minutes: number) => {
-      const d = Math.floor(minutes / (24 * 60));
-      const h = Math.floor((minutes % (24 * 60)) / 60);
-      if (d > 0) return `${d}d ${h}h`;
-      return `${Math.round(h * 10) / 10}h`;
-    };
-
-    const spentStr = formatTime(spentMinutes);
+    const spentStr = formatDuration(spentMinutes);
 
     if (!totalMinutes || totalMinutes <= 0) {
       return {
@@ -197,7 +191,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
       };
     }
 
-    const totalStr = formatTime(totalMinutes);
+    const totalStr = formatDuration(totalMinutes);
     const percent = Math.min(100, (spentMinutes / totalMinutes) * 100);
     return {
       statsString: `${spentStr} / ${totalStr}`,
@@ -531,6 +525,12 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                                 <span>Focus</span>
                               </button>
                             ))}
+
+                          {(task.timeSpentMinutes ?? 0) > 0 && (
+                            <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                              {formatDuration(task.timeSpentMinutes ?? 0)}
+                            </span>
+                          )}
                         </div>
 
                         {/* One-tap Status Progression Actions */}
