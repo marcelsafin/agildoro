@@ -10,23 +10,37 @@ export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProp
   const [isActive, setIsActive] = useState(false);
 
   const endTimeRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onSessionCompleteRef = useRef(onSessionComplete);
+  const onSequenceCompleteRef = useRef(onSequenceComplete);
+  const [timerRunId, setTimerRunId] = useState(0);
+
+  useEffect(() => {
+    onSessionCompleteRef.current = onSessionComplete;
+    onSequenceCompleteRef.current = onSequenceComplete;
+  }, [onSessionComplete, onSequenceComplete]);
 
   const totalDuration = mode === 'work' ? POMODORO_TIME : SHORT_BREAK;
 
+  const clearPendingTimeout = useCallback(() => {
+    if (timeoutRef.current !== null) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  }, []);
+
   const startTimer = useCallback(() => {
-    setIsActive(true);
+    clearPendingTimeout();
     endTimeRef.current = Date.now() + timeLeft * 1000;
-  }, [timeLeft]);
+    setIsActive(true);
+    setTimerRunId((id) => id + 1);
+  }, [clearPendingTimeout, timeLeft]);
 
   const pauseTimer = useCallback(() => {
     setIsActive(false);
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
+    clearPendingTimeout();
     endTimeRef.current = null;
-  }, []);
+  }, [clearPendingTimeout]);
 
   const toggleTimer = useCallback(() => {
     if (isActive) {
@@ -43,50 +57,71 @@ export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProp
       setTimeLeft(POMODORO_TIME);
 
       if (autoStart) {
-        setIsActive(true);
         endTimeRef.current = Date.now() + POMODORO_TIME * 1000;
+        setIsActive(true);
+        setTimerRunId((id) => id + 1);
       }
     },
     [pauseTimer]
   );
 
   useEffect(() => {
-    if (!isActive || !endTimeRef.current) return;
+    if (!isActive || endTimeRef.current === null) return;
 
-    const loop = () => {
+    const tick = () => {
+      if (endTimeRef.current === null) return;
+
       const now = Date.now();
-      const remainingResult = Math.ceil((endTimeRef.current! - now) / 1000);
-      const remaining = Math.max(0, remainingResult);
+      const remainingMs = Math.max(0, endTimeRef.current - now);
+      const remaining = Math.ceil(remainingMs / 1000);
 
       setTimeLeft(remaining);
 
       if (remaining <= 0) {
+        timeoutRef.current = null;
         if (mode === 'work') {
           setMode('break');
           const nextTime = SHORT_BREAK;
           setTimeLeft(nextTime);
           endTimeRef.current = now + nextTime * 1000;
 
-          if (onSessionComplete) onSessionComplete(25);
+          onSessionCompleteRef.current?.(25);
           if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
         } else {
           pauseTimer();
           setTimeLeft(0);
 
           if ('vibrate' in navigator) navigator.vibrate([200, 100, 200, 100, 500]);
-          if (onSequenceComplete) onSequenceComplete();
+          onSequenceCompleteRef.current?.();
         }
       } else {
-        rafRef.current = requestAnimationFrame(loop);
+        const delay = remainingMs % 1000 || 1000;
+        timeoutRef.current = setTimeout(tick, delay);
       }
     };
 
-    rafRef.current = requestAnimationFrame(loop);
+    const scheduleInitialTick = () => {
+      if (endTimeRef.current === null) return;
+      const remainingMs = Math.max(0, endTimeRef.current - Date.now());
+      const delay = remainingMs === 0 ? 0 : remainingMs % 1000 || 1000;
+      timeoutRef.current = setTimeout(tick, delay);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        clearPendingTimeout();
+        tick();
+      }
+    };
+
+    scheduleInitialTick();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      clearPendingTimeout();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isActive, mode, onSessionComplete, onSequenceComplete, pauseTimer]);
+  }, [isActive, mode, timerRunId, pauseTimer, clearPendingTimeout]);
 
   return {
     timeLeft,
