@@ -25,8 +25,23 @@ export interface Project {
 
 export type ViewType = 'kanban' | 'timer';
 
+export type TimerMode = 'work' | 'break';
+
+export interface TimerSession {
+  mode: TimerMode;
+  isActive: boolean;
+  endTimeMs: number | null;
+  remainingSeconds: number;
+  workCredited: boolean;
+}
+
 export interface AppState {
+  version: number;
   projects: Project[];
+  activeProjectId: string | null;
+  activeTaskId: string | null;
+  currentView: ViewType;
+  timerSession: TimerSession;
 }
 
 export interface CreateProjectModalProps {
@@ -100,6 +115,8 @@ export interface ConfirmModalProps {
 }
 
 export interface UseTimerProps {
+  session?: TimerSession;
+  onSessionChange?: (updater: (prev: TimerSession) => TimerSession) => void;
   onSessionComplete?: (minutes: number) => void;
   onSequenceComplete?: () => void;
 }

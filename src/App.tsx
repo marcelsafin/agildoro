@@ -1,10 +1,9 @@
-import React, { useState, Suspense } from 'react';
+import React, { useState, useCallback, Suspense } from 'react';
 import { useProjectData } from './hooks/useProjectData';
 import { useTimer } from './hooks/useTimer';
 import { Navigation } from './components/Navigation';
 import { CreateProjectModal } from './components/CreateProjectModal';
 import { MiniTimer } from './components/MiniTimer';
-import { ViewType } from './types';
 
 // Lazy load views for performance
 const KanbanView = React.lazy(() =>
@@ -19,7 +18,11 @@ function App() {
     projects,
     activeProjectId,
     activeTaskId,
+    currentView,
+    timerSession,
     setActiveProjectId,
+    setCurrentView,
+    setTimerSession,
     createProject,
     deleteProject,
     addTask,
@@ -36,7 +39,6 @@ function App() {
     updateProjectTitle,
   } = useProjectData();
 
-  const [currentView, setCurrentView] = useState<ViewType>('kanban');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Sidebar is open in kanban mode, closed in timer mode
@@ -44,16 +46,18 @@ function App() {
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || null;
 
-  const handleSequenceComplete = () => {
+  const handleSequenceComplete = useCallback(() => {
     if (activeTaskId) {
       updateTaskStatus(activeTaskId, 'done');
       setActiveTaskId(null);
       setCurrentView('kanban');
     }
-  };
+  }, [activeTaskId, updateTaskStatus, setActiveTaskId, setCurrentView]);
 
   const timer = useTimer({
-    onSessionComplete: (mins) => addTimeBudget(mins),
+    session: timerSession,
+    onSessionChange: setTimerSession,
+    onSessionComplete: addTimeBudget,
     onSequenceComplete: handleSequenceComplete,
   });
 
