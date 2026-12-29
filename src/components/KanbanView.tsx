@@ -1,11 +1,17 @@
 import React from 'react';
 import { TaskStatus, KanbanViewProps } from '../types';
+import { IconButton } from './ui/IconButton';
+import { Checkbox } from './ui/Checkbox';
+import { InlineEditableText } from './ui/InlineEditableText';
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'todo', label: 'To Do' },
   { id: 'in-progress', label: 'Active' },
   { id: 'done', label: 'Done' },
 ];
+
+const FOCUS_RING_CLASSES =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950';
 
 export const KanbanView: React.FC<KanbanViewProps> = ({
   project,
@@ -25,9 +31,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
   const [newTaskTitle, setNewTaskTitle] = React.useState('');
   const [isAdding, setIsAdding] = React.useState(false);
 
-  // Inline editing state
-  const [editingId, setEditingId] = React.useState<string | null>(null);
-  const [editValue, setEditValue] = React.useState('');
+  // Inline adding subtask state
   const [addingSubtaskId, setAddingSubtaskId] = React.useState<string | null>(null);
   const [subtaskTitle, setSubtaskTitle] = React.useState('');
 
@@ -38,22 +42,6 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     taskId: string;
     position: 'before' | 'after';
   } | null>(null);
-
-  const startEditing = (id: string, currentTitle: string) => {
-    setEditingId(id);
-    setEditValue(currentTitle);
-    setAddingSubtaskId(null);
-  };
-
-  const saveEditing = (taskId: string, subtaskId?: string) => {
-    if (subtaskId) {
-      if (editValue.trim()) onUpdateSubtaskTitle(taskId, subtaskId, editValue);
-    } else {
-      if (editValue.trim()) onUpdateTaskTitle(taskId, editValue);
-    }
-    setEditingId(null);
-    setEditValue('');
-  };
 
   const handleSubtaskSubmit = (taskId: string) => {
     if (subtaskTitle.trim()) {
@@ -139,9 +127,11 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     const spentStr = formatTime(spentMinutes);
     const totalStr = formatTime(totalMinutes);
 
-    const percent = Math.min(100, (spentMinutes / totalMinutes) * 100);
+    const percent = totalMinutes > 0 ? Math.min(100, (spentMinutes / totalMinutes) * 100) : 0;
     return { statsString: `${spentStr} / ${totalStr}`, percentUsed: percent };
   }, [project.timeSpentMinutes, project.totalTimeMinutes, currentSessionMinutes]);
+
+  const roundedPercent = Math.round(percentUsed);
 
   return (
     <div className="h-full flex flex-col p-6">
@@ -150,7 +140,15 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
         <div>
           <h1 className="text-2xl font-light text-white tracking-tight">{project.title}</h1>
           <div className="flex items-center gap-2 mt-1">
-            <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
+            <div
+              role="progressbar"
+              aria-label="Project time progress"
+              aria-valuenow={roundedPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuetext={`${roundedPercent}% (${statsString})`}
+              className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden"
+            >
               <div
                 className={`h-full ${percentUsed > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
                 style={{ width: `${percentUsed}%` }}
@@ -203,93 +201,66 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       onDragOver={(e) => handleTaskDragOver(e, task, col.id)}
                       className={`group bg-zinc-900 border border-zinc-800 p-3 rounded hover:border-zinc-700 cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
                     >
-                      <div className="flex justify-between items-start mb-2">
-                        {editingId === task.id ? (
-                          <input
-                            autoFocus
-                            type="text"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => saveEditing(task.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveEditing(task.id);
-                              if (e.key === 'Escape') setEditingId(null);
-                            }}
-                            className="text-sm bg-zinc-950 text-white w-full border border-blue-500 rounded px-1 outline-none"
-                          />
-                        ) : (
-                          <p
-                            onClick={() => startEditing(task.id, task.title)}
-                            className="text-sm text-zinc-200 leading-snug cursor-text hover:text-white"
-                          >
-                            {task.title}
-                          </p>
-                        )}
+                      <div className="flex justify-between items-start gap-1 mb-2">
+                        <InlineEditableText
+                          value={task.title}
+                          onSave={(newTitle) => onUpdateTaskTitle(task.id, newTitle)}
+                          inputAriaLabel={`Edit task ${task.title}`}
+                          buttonClassName="text-sm text-zinc-200 leading-snug hover:text-white flex-1"
+                          inputClassName="text-sm w-full"
+                        />
 
-                        <button
+                        <IconButton
+                          ariaLabel={`Delete task ${task.title}`}
                           onClick={() => onDelete(task.id)}
-                          className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 ml-2"
+                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 text-zinc-600 hover:text-red-400 rounded transition-opacity shrink-0"
                         >
                           &times;
-                        </button>
+                        </IconButton>
                       </div>
 
                       {/* Subtasks */}
                       {(task.subtasks.length > 0 || addingSubtaskId === task.id) && (
-                        <div className="space-y-1 mt-3 pl-0.5">
+                        <div className="space-y-0.5 mt-2 pl-0.5">
                           {task.subtasks.map((st) => (
-                            <div key={st.id} className="flex items-center gap-2 text-xs group/sub">
-                              <button
-                                onClick={() => onToggleSubtask(task.id, st.id)}
-                                className={`w-3 h-3 border rounded-sm flex items-center justify-center ${st.completed ? 'bg-zinc-700 border-zinc-700' : 'border-zinc-600'}`}
-                              >
-                                {st.completed && (
-                                  <svg className="w-2 h-2 text-white" viewBox="0 0 24 24">
-                                    <path
-                                      fill="currentColor"
-                                      d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
-                                    />
-                                  </svg>
-                                )}
-                              </button>
+                            <div key={st.id} className="flex items-center gap-1 text-xs group/sub">
+                              <Checkbox
+                                checked={st.completed}
+                                onChange={() => onToggleSubtask(task.id, st.id)}
+                                label={`Mark subtask ${st.title} as ${st.completed ? 'incomplete' : 'complete'}`}
+                                className="-ml-1.5"
+                              />
 
-                              {editingId === st.id ? (
-                                <input
-                                  autoFocus
-                                  type="text"
-                                  value={editValue}
-                                  onChange={(e) => setEditValue(e.target.value)}
-                                  onBlur={() => saveEditing(task.id, st.id)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') saveEditing(task.id, st.id);
-                                    if (e.key === 'Escape') setEditingId(null);
-                                  }}
-                                  className="flex-1 bg-zinc-950 text-white border border-blue-500 rounded px-1 outline-none"
-                                />
-                              ) : (
-                                <span
-                                  onClick={() => startEditing(st.id, st.title)}
-                                  className={`flex-1 truncate cursor-text hover:text-zinc-300 ${st.completed ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}
-                                >
-                                  {st.title}
-                                </span>
-                              )}
+                              <InlineEditableText
+                                value={st.title}
+                                onSave={(newTitle) =>
+                                  onUpdateSubtaskTitle(task.id, st.id, newTitle)
+                                }
+                                inputAriaLabel={`Edit subtask ${st.title}`}
+                                buttonClassName={`flex-1 truncate hover:text-zinc-300 ${st.completed ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}
+                                inputClassName="flex-1 text-xs"
+                              />
 
-                              <button
+                              <IconButton
+                                ariaLabel={`Delete subtask ${st.title}`}
                                 onClick={() => onDeleteSubtask(task.id, st.id)}
-                                className="opacity-0 group-hover/sub:opacity-100 text-[10px] text-zinc-600 hover:text-red-400"
+                                className="opacity-0 group-hover/sub:opacity-100 group-focus-within/sub:opacity-100 focus-visible:opacity-100 text-[10px] text-zinc-600 hover:text-red-400 rounded transition-opacity shrink-0"
                               >
                                 x
-                              </button>
+                              </IconButton>
                             </div>
                           ))}
 
                           {addingSubtaskId === task.id && (
                             <div className="flex items-center gap-2 mt-1 animate-in fade-in zoom-in-95 duration-200">
-                              <div className="w-3 h-3 border border-zinc-700 rounded-sm border-dashed"></div>
+                              <div
+                                aria-hidden="true"
+                                className="w-3 h-3 border border-zinc-700 rounded-sm border-dashed shrink-0"
+                              />
                               <input
                                 autoFocus
                                 type="text"
+                                aria-label={`New subtask for ${task.title}`}
                                 placeholder="Subtask..."
                                 value={subtaskTitle}
                                 onChange={(e) => setSubtaskTitle(e.target.value)}
@@ -298,7 +269,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                                   if (e.key === 'Escape') setAddingSubtaskId(null);
                                 }}
                                 onBlur={() => setAddingSubtaskId(null)}
-                                className="flex-1 bg-transparent text-xs text-white placeholder:text-zinc-600 outline-none"
+                                className={`flex-1 bg-transparent text-xs text-white placeholder:text-zinc-600 rounded px-1.5 py-0.5 min-h-6 ${FOCUS_RING_CLASSES}`}
                               />
                             </div>
                           )}
@@ -307,23 +278,30 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
                       {/* Actions */}
                       <div className="mt-3 flex items-center justify-between pt-2 border-t border-zinc-800/50">
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-1 -ml-1.5">
                           {col.id === 'in-progress' && (
                             <button
+                              type="button"
                               onClick={() => !activeTaskId && onStartFocus(task.id)}
                               disabled={!!activeTaskId && activeTaskId !== task.id}
+                              aria-label={
+                                activeTaskId === task.id
+                                  ? `Focus active for ${task.title}`
+                                  : `Start focus session for ${task.title}`
+                              }
                               title={
                                 activeTaskId && activeTaskId !== task.id
                                   ? 'Complete current session first'
                                   : 'Start Focus Session'
                               }
-                              className={`text-[10px] uppercase font-bold flex items-center gap-1 ${
+                              className={`min-h-6 min-w-6 px-1.5 rounded text-[10px] uppercase font-bold inline-flex items-center gap-1 ${FOCUS_RING_CLASSES} ${
                                 activeTaskId && activeTaskId !== task.id
                                   ? 'text-zinc-600 cursor-not-allowed'
                                   : 'text-blue-500 hover:text-blue-400'
                               }`}
                             >
                               <svg
+                                aria-hidden="true"
                                 className="w-3 h-3"
                                 fill="none"
                                 stroke="currentColor"
@@ -340,11 +318,13 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                             </button>
                           )}
                           <button
+                            type="button"
                             onClick={() => {
                               setAddingSubtaskId(task.id);
                               setSubtaskTitle('');
                             }}
-                            className="text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300"
+                            aria-label={`Add subtask to ${task.title}`}
+                            className={`min-h-6 min-w-6 px-1.5 rounded text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300 inline-flex items-center ${FOCUS_RING_CLASSES}`}
                           >
                             + Sub
                           </button>
@@ -367,22 +347,23 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       <input
                         autoFocus
                         type="text"
+                        aria-label="New task title"
                         value={newTaskTitle}
                         onChange={(e) => setNewTaskTitle(e.target.value)}
                         placeholder="Task title..."
-                        className="w-full bg-zinc-950 border border-blue-500/50 rounded p-2 text-sm text-white outline-none"
+                        className={`w-full bg-zinc-950 border border-blue-500/50 rounded p-2 text-sm text-white ${FOCUS_RING_CLASSES}`}
                       />
                       <div className="flex gap-2">
                         <button
                           type="submit"
-                          className="flex-1 bg-blue-600 text-xs text-white py-1.5 rounded hover:bg-blue-500 font-medium"
+                          className={`flex-1 min-h-6 bg-blue-600 text-xs text-white py-1.5 rounded hover:bg-blue-500 font-medium ${FOCUS_RING_CLASSES}`}
                         >
                           Add
                         </button>
                         <button
                           type="button"
                           onClick={() => setIsAdding(false)}
-                          className="flex-1 bg-zinc-800 text-xs text-zinc-400 py-1.5 rounded hover:bg-zinc-700"
+                          className={`flex-1 min-h-6 bg-zinc-800 text-xs text-zinc-400 py-1.5 rounded hover:bg-zinc-700 ${FOCUS_RING_CLASSES}`}
                         >
                           Cancel
                         </button>
@@ -390,8 +371,9 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                     </form>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => setIsAdding(true)}
-                      className="w-full py-2 text-xs text-zinc-500 border border-dashed border-zinc-800 rounded hover:border-zinc-700 hover:text-zinc-400 hover:bg-zinc-900 transition-all"
+                      className={`w-full min-h-6 py-2 text-xs text-zinc-500 border border-dashed border-zinc-800 rounded hover:border-zinc-700 hover:text-zinc-400 hover:bg-zinc-900 transition-all ${FOCUS_RING_CLASSES}`}
                     >
                       + Add Task
                     </button>
