@@ -146,9 +146,13 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
   return (
     <div className="h-full flex flex-col p-6">
       {/* Header / Stats */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-light text-white tracking-tight">{project.title}</h1>
+      <div
+        className={`flex items-center justify-between mb-6 ${activeTaskId ? 'pt-12 sm:pt-0 sm:pr-[340px]' : ''}`}
+      >
+        <div className="min-w-0">
+          <h1 className="text-2xl font-light text-white tracking-tight truncate">
+            {project.title}
+          </h1>
           <div className="flex items-center gap-2 mt-1">
             <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
               <div
@@ -201,7 +205,11 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       onDragStart={(e) => handleDragStart(e, task.id)}
                       onDragEnd={() => setDraggedTaskId(null)}
                       onDragOver={(e) => handleTaskDragOver(e, task, col.id)}
-                      className={`group bg-zinc-900 border border-zinc-800 p-3 rounded hover:border-zinc-700 cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
+                      className={`group bg-zinc-900 border p-3 rounded cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${
+                        activeTaskId === task.id
+                          ? 'border-blue-500/40 shadow-[0_0_15px_rgba(59,130,246,0.12)]'
+                          : 'border-zinc-800 hover:border-zinc-700'
+                      } ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
                     >
                       <div className="flex justify-between items-start mb-2">
                         {editingId === task.id ? (
@@ -307,48 +315,39 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
                       {/* Actions */}
                       <div className="mt-3 flex items-center justify-between pt-2 border-t border-zinc-800/50">
-                        <div className="flex gap-2">
-                          {col.id === 'in-progress' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingSubtaskId(task.id);
+                            setSubtaskTitle('');
+                          }}
+                          className="text-[11px] uppercase font-semibold tracking-wider text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+                        >
+                          + Sub
+                        </button>
+                        {col.id !== 'done' &&
+                          (activeTaskId === task.id ? (
                             <button
-                              onClick={() => !activeTaskId && onStartFocus(task.id)}
-                              disabled={!!activeTaskId && activeTaskId !== task.id}
-                              title={
-                                activeTaskId && activeTaskId !== task.id
-                                  ? 'Complete current session first'
-                                  : 'Start Focus Session'
-                              }
-                              className={`text-[10px] uppercase font-bold flex items-center gap-1 ${
-                                activeTaskId && activeTaskId !== task.id
-                                  ? 'text-zinc-600 cursor-not-allowed'
-                                  : 'text-blue-500 hover:text-blue-400'
-                              }`}
+                              type="button"
+                              onClick={() => onStartFocus(task.id)}
+                              title="Return to Focus Timer"
+                              className="text-[11px] uppercase font-semibold tracking-wider text-blue-400 bg-blue-500/15 border border-blue-500/30 px-2.5 py-1 rounded hover:bg-blue-500/25 transition-colors cursor-pointer"
                             >
-                              <svg
-                                className="w-3 h-3"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
-                                />
-                              </svg>
-                              {activeTaskId === task.id ? 'Active' : 'Focus'}
+                              Active
                             </button>
-                          )}
-                          <button
-                            onClick={() => {
-                              setAddingSubtaskId(task.id);
-                              setSubtaskTitle('');
-                            }}
-                            className="text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300"
-                          >
-                            + Sub
-                          </button>
-                        </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onStartFocus(task.id)}
+                              title="Start Focus Session"
+                              className="flex items-center gap-1.5 text-[11px] uppercase font-semibold tracking-wider text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 px-2 py-1 rounded transition-colors cursor-pointer"
+                            >
+                              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5.14v14l11-7-11-7z" />
+                              </svg>
+                              <span>Focus</span>
+                            </button>
+                          ))}
                       </div>
                     </div>
                     {/* Drop Indicator After */}

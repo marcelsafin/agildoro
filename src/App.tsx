@@ -58,12 +58,29 @@ function App() {
   });
 
   const handleStartFocus = (taskId: string) => {
+    const targetTask = projects.flatMap((p) => p.tasks).find((t) => t.id === taskId);
+    if (targetTask && targetTask.status === 'todo') {
+      updateTaskStatus(taskId, 'in-progress');
+    }
+
+    if (taskId === activeTaskId) {
+      setCurrentView('timer');
+      return;
+    }
+
     setActiveTaskId(taskId);
     setCurrentView('timer');
     timer.resetTimer(true);
   };
 
   const activeTask = projects.flatMap((p) => p.tasks).find((t) => t.id === activeTaskId);
+
+  const openTasks = React.useMemo(() => {
+    const sourceTasks = activeProject ? activeProject.tasks : projects.flatMap((p) => p.tasks);
+    const inProgress = sourceTasks.filter((t) => t.status === 'in-progress');
+    const todo = sourceTasks.filter((t) => t.status === 'todo');
+    return [...inProgress, ...todo];
+  }, [activeProject, projects]);
 
   return (
     <div className="flex h-screen bg-black text-zinc-100 font-sans selection:bg-blue-500/30">
@@ -84,12 +101,14 @@ function App() {
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative transition-all duration-300">
         {/* Mini Timer Overlay */}
-        {currentView !== 'timer' && timer.isActive && (
+        {currentView !== 'timer' && activeTask && (
           <MiniTimer
             timeLeft={timer.timeLeft}
             mode={timer.mode}
             isActive={timer.isActive}
+            taskTitle={activeTask.title}
             onClick={() => setCurrentView('timer')}
+            onToggleTimer={timer.toggleTimer}
           />
         )}
 
@@ -103,7 +122,12 @@ function App() {
               <KanbanView
                 project={activeProject}
                 onAddTask={addTask}
-                onDelete={deleteTask}
+                onDelete={(taskId) => {
+                  if (taskId === activeTaskId) {
+                    timer.resetTimer();
+                  }
+                  deleteTask(taskId);
+                }}
                 onAddSubtask={addSubtask}
                 onToggleSubtask={toggleSubtask}
                 onDeleteSubtask={deleteSubtask}
@@ -138,11 +162,14 @@ function App() {
           ) : currentView === 'timer' ? (
             <TimerView
               activeTask={activeTask}
+              openTasks={openTasks}
               timeLeft={timer.timeLeft}
               isActive={timer.isActive}
               mode={timer.mode}
               totalDuration={timer.totalDuration}
               onToggleTimer={timer.toggleTimer}
+              onSelectTask={handleStartFocus}
+              onAddSubtask={addSubtask}
               onToggleSubtask={toggleSubtask}
               onClearActiveTask={() => {
                 timer.resetTimer();
