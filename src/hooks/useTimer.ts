@@ -1,110 +1,172 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { UseTimerProps } from '../types';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { TimerSession, UseTimerProps } from '../types';
+import {
+  DEFAULT_TIMER_SESSION,
+  POMODORO_TIME,
+  WORK_CREDIT_MINUTES,
+  clampRemainingSeconds,
+  getPhaseDuration,
+  reconcileTimerSession,
+} from '../utils/storage';
 
-const POMODORO_TIME = 25 * 60;
-const SHORT_BREAK = 5 * 60;
+const hasSessionChanged = (a: TimerSession, b: TimerSession): boolean =>
+  a.mode !== b.mode ||
+  a.isActive !== b.isActive ||
+  a.endTimeMs !== b.endTimeMs ||
+  a.remainingSeconds !== b.remainingSeconds ||
+  a.workCredited !== b.workCredited ||
+  a.cycleComplete !== b.cycleComplete ||
+  a.lastLoggedMinutes !== b.lastLoggedMinutes;
 
-export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProps = {}) => {
-  const [mode, setMode] = useState<'work' | 'break'>('work');
-  const [timeLeft, setTimeLeft] = useState(POMODORO_TIME);
-  const [isActive, setIsActive] = useState(false);
+export const useTimer = ({
+  session,
+  onSessionChange,
+  onSessionComplete,
+  onSequenceComplete,
+}: UseTimerProps = {}) => {
+  const [internalSession, setInternalSession] = useState<TimerSession>(() => ({
+    ...DEFAULT_TIMER_SESSION,
+  }));
   const [sessionKey, setSessionKey] = useState(0);
 
-  const endTimeRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const currentSession = session ?? internalSession;
+  const sessionRef = useRef<TimerSession>(currentSession);
+  const onSessionChangeRef = useRef(onSessionChange);
   const onSessionCompleteRef = useRef(onSessionComplete);
   const onSequenceCompleteRef = useRef(onSequenceComplete);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    sessionRef.current = currentSession;
+    onSessionChangeRef.current = onSessionChange;
     onSessionCompleteRef.current = onSessionComplete;
-  }, [onSessionComplete]);
-
-  useEffect(() => {
     onSequenceCompleteRef.current = onSequenceComplete;
-  }, [onSequenceComplete]);
+  }, [currentSession, onSessionChange, onSessionComplete, onSequenceComplete]);
 
-  const totalDuration = mode === 'work' ? POMODORO_TIME : SHORT_BREAK;
-
-  const startTimer = useCallback(() => {
-    setIsActive(true);
-    endTimeRef.current = Date.now() + timeLeft * 1000;
-  }, [timeLeft]);
-
-  const pauseTimer = useCallback(() => {
-    setIsActive(false);
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+  const updateSession = useCallback((updater: (prev: TimerSession) => TimerSession) => {
+    if (onSessionChangeRef.current) {
+      onSessionChangeRef.current(updater);
+    } else {
+      setInternalSession(updater);
     }
-    endTimeRef.current = null;
   }, []);
 
+  const totalDuration = getPhaseDuration(currentSession.mode);
+
+  const reconcileNow = useCallback(() => {
+    const prev = sessionRef.current;
+    if (!prev.isActive) return;
+
+    const result = reconcileTimerSession(prev, Date.now());
+    if (hasSessionChanged(prev, result.session)) {
+      sessionRef.current = result.session;
+      updateSession(() => result.session);
+    }
+
+    if (result.creditWorkMinutes > 0) {
+      onSessionCompleteRef.current?.(result.creditWorkMinutes);
+      if (!result.sequenceCompleted && 'vibrate' in navigator) {
+        navigator.vibrate([200, 100, 200]);
+      }
+    }
+
+    if (result.sequenceCompleted) {
+      if ('vibrate' in navigator) {
+        navigator.vibrate([200, 100, 200, 100, 500]);
+      }
+      onSequenceCompleteRef.current?.();
+    }
+  }, [updateSession]);
+
+  const startTimer = useCallback(() => {
+    const prev = sessionRef.current;
+    const now = Date.now();
+    const duration =
+      prev.remainingSeconds > 0
+        ? clampRemainingSeconds(prev.remainingSeconds, prev.mode)
+        : getPhaseDuration(prev.mode);
+
+    const nextSession: TimerSession = {
+      ...prev,
+      isActive: true,
+      endTimeMs: now + duration * 1000,
+      remainingSeconds: duration,
+      cycleComplete: false,
+    };
+    sessionRef.current = nextSession;
+    updateSession(() => nextSession);
+  }, [updateSession]);
+
+  const pauseTimer = useCallback(() => {
+    const prev = sessionRef.current;
+    const now = Date.now();
+    let remaining = clampRemainingSeconds(prev.remainingSeconds, prev.mode);
+
+    if (prev.isActive && prev.endTimeMs !== null) {
+      remaining = clampRemainingSeconds((prev.endTimeMs - now) / 1000, prev.mode);
+    }
+
+    const nextSession: TimerSession = {
+      ...prev,
+      isActive: false,
+      endTimeMs: null,
+      remainingSeconds: remaining,
+    };
+    sessionRef.current = nextSession;
+    updateSession(() => nextSession);
+  }, [updateSession]);
+
   const toggleTimer = useCallback(() => {
-    if (isActive) {
+    if (sessionRef.current.isActive) {
       pauseTimer();
     } else {
       startTimer();
     }
-  }, [isActive, pauseTimer, startTimer]);
+  }, [pauseTimer, startTimer]);
 
   const resetTimer = useCallback(
     (autoStart = false) => {
-      pauseTimer();
-      setMode('work');
-      setTimeLeft(POMODORO_TIME);
-
+      const now = Date.now();
+      const nextSession: TimerSession = {
+        mode: 'work',
+        isActive: autoStart,
+        endTimeMs: autoStart ? now + POMODORO_TIME * 1000 : null,
+        remainingSeconds: POMODORO_TIME,
+        workCredited: false,
+        cycleComplete: false,
+        lastLoggedMinutes: WORK_CREDIT_MINUTES,
+      };
+      sessionRef.current = nextSession;
+      updateSession(() => nextSession);
       if (autoStart) {
-        setIsActive(true);
         setSessionKey((k) => k + 1);
-        endTimeRef.current = Date.now() + POMODORO_TIME * 1000;
       }
     },
-    [pauseTimer]
+    [updateSession]
   );
 
   useEffect(() => {
-    if (!isActive || !endTimeRef.current) return;
+    if (!currentSession.isActive) return;
 
-    const loop = () => {
-      const now = Date.now();
-      const remainingResult = Math.ceil((endTimeRef.current! - now) / 1000);
-      const remaining = Math.max(0, remainingResult);
-
-      setTimeLeft(remaining);
-
-      if (remaining <= 0) {
-        if (mode === 'work') {
-          setMode('break');
-          const nextTime = SHORT_BREAK;
-          setTimeLeft(nextTime);
-          endTimeRef.current = now + nextTime * 1000;
-
-          if (onSessionCompleteRef.current) onSessionCompleteRef.current(25);
-          if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
-        } else {
-          pauseTimer();
-          setMode('work');
-          setTimeLeft(POMODORO_TIME);
-
-          if ('vibrate' in navigator) navigator.vibrate([200, 100, 200, 100, 500]);
-          if (onSequenceCompleteRef.current) onSequenceCompleteRef.current();
-        }
-      } else {
-        rafRef.current = requestAnimationFrame(loop);
-      }
+    reconcileNow();
+    const intervalId = window.setInterval(reconcileNow, 1000);
+    const handleVisibilityChange = () => {
+      reconcileNow();
     };
 
-    rafRef.current = requestAnimationFrame(loop);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isActive, mode, pauseTimer, sessionKey]);
+  }, [currentSession.isActive, reconcileNow, sessionKey]);
 
   return {
-    timeLeft,
-    isActive,
-    mode,
+    timeLeft: currentSession.remainingSeconds,
+    isActive: currentSession.isActive,
+    mode: currentSession.mode,
+    cycleComplete: currentSession.cycleComplete,
+    lastLoggedMinutes: currentSession.lastLoggedMinutes,
     toggleTimer,
     resetTimer,
     totalDuration,
