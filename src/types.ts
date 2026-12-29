@@ -89,6 +89,19 @@ export interface TimerViewProps {
   onClose?: () => void;
 }
 
+export interface ModalDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  ariaLabelledBy: string;
+  ariaDescribedBy?: string;
+  role?: 'dialog' | 'alertdialog';
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
+  returnFocusFallbackRef?: React.RefObject<HTMLElement | null>;
+  className?: string;
+  backdropClassName?: string;
+  children: React.ReactNode;
+}
+
 export interface ConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -97,6 +110,7 @@ export interface ConfirmModalProps {
   message: string;
   confirmLabel?: string;
   isDestructive?: boolean;
+  returnFocusFallbackRef?: React.RefObject<HTMLElement | null>;
 }
 
 export interface UseTimerProps {

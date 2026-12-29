@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Project, NavigationProps } from '../types';
 import { ConfirmModal } from './ConfirmModal';
 
@@ -16,6 +16,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [idToDelete, setIdToDelete] = useState<string | null>(null);
+  const addProjectButtonRef = useRef<HTMLButtonElement>(null);
 
   const startEditing = (e: React.MouseEvent, project: Project) => {
     e.stopPropagation();
@@ -41,6 +42,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         message="Are you sure you want to delete this project? This will remove all tasks and session history permanently."
         confirmLabel="Delete Project"
         isDestructive
+        returnFocusFallbackRef={addProjectButtonRef}
       />
 
       {/* Mobile Bottom Navigation - Projects List */}
@@ -112,6 +114,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             My Projects
           </span>
           <button
+            ref={addProjectButtonRef}
             onClick={onAddProject}
             className="p-1.5 -mr-1.5 text-zinc-600 hover:text-white transition-colors"
           >
@@ -170,7 +173,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     <span className="text-sm font-medium truncate tracking-tight">{p.title}</span>
                   </div>
 
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">
                     <button
                       onClick={(e) => startEditing(e, p)}
                       className="p-1.5 hover:text-white hover:bg-white/5 rounded-lg transition-colors"

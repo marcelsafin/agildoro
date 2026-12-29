@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { CreateProjectModalProps } from '../types';
+import { ModalDialog } from './ModalDialog';
 
 export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   isOpen,
@@ -13,6 +14,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     title: false,
     time: false,
   });
+  const headingId = useId();
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,20 +39,36 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="bg-black border border-zinc-800/50 rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-[380px] overflow-hidden animate-in zoom-in-95 duration-300">
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={headingId}
+      initialFocusRef={titleInputRef}
+      className="w-[calc(100%-2rem)] max-w-[380px]"
+      backdropClassName="backdrop:bg-black/80 backdrop:backdrop-blur-md"
+    >
+      <div className="bg-black border border-zinc-800/50 rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full overflow-hidden animate-in zoom-in-95 duration-300">
         <div className="p-8 pb-4 flex justify-between items-center">
-          <h2 className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.3em]">
+          <h2
+            id={headingId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.3em]"
+          >
             New Project
           </h2>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             className="p-1 -mr-1 text-zinc-600 hover:text-white transition-colors"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg
+              aria-hidden="true"
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -66,7 +85,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               Project Name
             </label>
             <input
-              autoFocus
+              ref={titleInputRef}
               type="text"
               value={title}
               onChange={(e) => {
@@ -154,6 +173,6 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 };
