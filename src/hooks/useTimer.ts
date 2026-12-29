@@ -3,6 +3,7 @@ import { TimerSession, UseTimerProps } from '../types';
 import {
   DEFAULT_TIMER_SESSION,
   POMODORO_TIME,
+  WORK_CREDIT_MINUTES,
   clampRemainingSeconds,
   getPhaseDuration,
   reconcileTimerSession,
@@ -13,7 +14,9 @@ const hasSessionChanged = (a: TimerSession, b: TimerSession): boolean =>
   a.isActive !== b.isActive ||
   a.endTimeMs !== b.endTimeMs ||
   a.remainingSeconds !== b.remainingSeconds ||
-  a.workCredited !== b.workCredited;
+  a.workCredited !== b.workCredited ||
+  a.cycleComplete !== b.cycleComplete ||
+  a.lastLoggedMinutes !== b.lastLoggedMinutes;
 
 export const useTimer = ({
   session,
@@ -24,6 +27,7 @@ export const useTimer = ({
   const [internalSession, setInternalSession] = useState<TimerSession>(() => ({
     ...DEFAULT_TIMER_SESSION,
   }));
+  const [sessionKey, setSessionKey] = useState(0);
 
   const currentSession = session ?? internalSession;
   const sessionRef = useRef<TimerSession>(currentSession);
@@ -86,6 +90,7 @@ export const useTimer = ({
       isActive: true,
       endTimeMs: now + duration * 1000,
       remainingSeconds: duration,
+      cycleComplete: false,
     };
     sessionRef.current = nextSession;
     updateSession(() => nextSession);
@@ -127,9 +132,14 @@ export const useTimer = ({
         endTimeMs: autoStart ? now + POMODORO_TIME * 1000 : null,
         remainingSeconds: POMODORO_TIME,
         workCredited: false,
+        cycleComplete: false,
+        lastLoggedMinutes: WORK_CREDIT_MINUTES,
       };
       sessionRef.current = nextSession;
       updateSession(() => nextSession);
+      if (autoStart) {
+        setSessionKey((k) => k + 1);
+      }
     },
     [updateSession]
   );
@@ -149,12 +159,14 @@ export const useTimer = ({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [currentSession.isActive, reconcileNow]);
+  }, [currentSession.isActive, reconcileNow, sessionKey]);
 
   return {
     timeLeft: currentSession.remainingSeconds,
     isActive: currentSession.isActive,
     mode: currentSession.mode,
+    cycleComplete: currentSession.cycleComplete,
+    lastLoggedMinutes: currentSession.lastLoggedMinutes,
     toggleTimer,
     resetTimer,
     totalDuration,

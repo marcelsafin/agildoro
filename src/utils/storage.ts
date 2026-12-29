@@ -23,6 +23,8 @@ export const DEFAULT_TIMER_SESSION: TimerSession = {
   endTimeMs: null,
   remainingSeconds: POMODORO_TIME,
   workCredited: false,
+  cycleComplete: false,
+  lastLoggedMinutes: WORK_CREDIT_MINUTES,
 };
 
 export interface ReconcileResult {
@@ -31,6 +33,13 @@ export interface ReconcileResult {
   sequenceCompleted: boolean;
   phaseChanged: boolean;
 }
+
+export const createDefaultProject = (): Project => ({
+  id: crypto.randomUUID(),
+  title: 'Today',
+  timeSpentMinutes: 0,
+  tasks: [],
+});
 
 export const getPhaseDuration = (mode: TimerMode): number =>
   mode === 'work' ? POMODORO_TIME : SHORT_BREAK;
@@ -41,14 +50,17 @@ export const clampRemainingSeconds = (seconds: number, mode: TimerMode): number 
   return Math.max(0, Math.min(total, Math.ceil(seconds)));
 };
 
-export const createDefaultAppState = (): AppState => ({
-  version: APP_STATE_VERSION,
-  projects: [],
-  activeProjectId: null,
-  activeTaskId: null,
-  currentView: 'kanban',
-  timerSession: { ...DEFAULT_TIMER_SESSION },
-});
+export const createDefaultAppState = (): AppState => {
+  const defaultProject = createDefaultProject();
+  return {
+    version: APP_STATE_VERSION,
+    projects: [defaultProject],
+    activeProjectId: defaultProject.id,
+    activeTaskId: null,
+    currentView: 'kanban',
+    timerSession: { ...DEFAULT_TIMER_SESSION },
+  };
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -80,6 +92,13 @@ const normalizeTask = (raw: unknown): Task | null => {
     ? raw.subtasks.map(normalizeSubtask).filter((st): st is Subtask => st !== null)
     : [];
 
+  const timeSpentMinutes =
+    typeof raw.timeSpentMinutes === 'number' &&
+    Number.isFinite(raw.timeSpentMinutes) &&
+    raw.timeSpentMinutes >= 0
+      ? raw.timeSpentMinutes
+      : 0;
+
   const task: Task = {
     id: raw.id,
     title: raw.title,
@@ -89,6 +108,7 @@ const normalizeTask = (raw: unknown): Task | null => {
         ? raw.createdAt
         : Date.now(),
     subtasks,
+    timeSpentMinutes,
   };
 
   if (typeof raw.description === 'string') {
@@ -107,7 +127,7 @@ const normalizeProject = (raw: unknown): Project | null => {
     Number.isFinite(raw.totalTimeMinutes) &&
     raw.totalTimeMinutes > 0
       ? raw.totalTimeMinutes
-      : 60;
+      : undefined;
 
   const timeSpentMinutes =
     typeof raw.timeSpentMinutes === 'number' &&
@@ -123,7 +143,7 @@ const normalizeProject = (raw: unknown): Project | null => {
   return {
     id: raw.id,
     title: raw.title,
-    totalTimeMinutes,
+    ...(totalTimeMinutes !== undefined ? { totalTimeMinutes } : {}),
     timeSpentMinutes,
     tasks,
   };
@@ -135,7 +155,8 @@ const normalizeTimerSession = (raw: unknown): TimerSession => {
   }
 
   const mode: TimerMode = isValidTimerMode(raw.mode) ? raw.mode : 'work';
-  const isActive = typeof raw.isActive === 'boolean' ? raw.isActive : false;
+  const cycleComplete = typeof raw.cycleComplete === 'boolean' ? raw.cycleComplete : false;
+  const isActive = !cycleComplete && typeof raw.isActive === 'boolean' ? raw.isActive : false;
   const endTimeMs =
     typeof raw.endTimeMs === 'number' && Number.isFinite(raw.endTimeMs) ? raw.endTimeMs : null;
   const rawRemaining =
@@ -143,7 +164,14 @@ const normalizeTimerSession = (raw: unknown): TimerSession => {
       ? raw.remainingSeconds
       : getPhaseDuration(mode);
   const remainingSeconds = clampRemainingSeconds(rawRemaining, mode);
-  const workCredited = typeof raw.workCredited === 'boolean' ? raw.workCredited : mode === 'break';
+  const workCredited =
+    typeof raw.workCredited === 'boolean' ? raw.workCredited : mode === 'break' || cycleComplete;
+  const lastLoggedMinutes =
+    typeof raw.lastLoggedMinutes === 'number' &&
+    Number.isFinite(raw.lastLoggedMinutes) &&
+    raw.lastLoggedMinutes > 0
+      ? raw.lastLoggedMinutes
+      : WORK_CREDIT_MINUTES;
 
   return {
     mode,
@@ -151,6 +179,8 @@ const normalizeTimerSession = (raw: unknown): TimerSession => {
     endTimeMs: isActive ? endTimeMs : null,
     remainingSeconds,
     workCredited,
+    cycleComplete,
+    lastLoggedMinutes,
   };
 };
 
@@ -195,6 +225,8 @@ export const reconcileTimerSession = (
           endTimeMs: adjustedEndTimeMs,
           remainingSeconds: clampedSeconds,
           workCredited: session.workCredited,
+          cycleComplete: false,
+          lastLoggedMinutes: session.lastLoggedMinutes,
         },
         creditWorkMinutes: 0,
         sequenceCompleted: false,
@@ -219,6 +251,8 @@ export const reconcileTimerSession = (
           endTimeMs: breakEndTimeMs,
           remainingSeconds: breakRemainingSeconds,
           workCredited: true,
+          cycleComplete: false,
+          lastLoggedMinutes: WORK_CREDIT_MINUTES,
         },
         creditWorkMinutes,
         sequenceCompleted: false,
@@ -228,7 +262,15 @@ export const reconcileTimerSession = (
 
     // Both work and break phases expired while hidden or offline
     return {
-      session: { ...DEFAULT_TIMER_SESSION },
+      session: {
+        mode: 'work',
+        isActive: false,
+        endTimeMs: null,
+        remainingSeconds: POMODORO_TIME,
+        workCredited: true,
+        cycleComplete: true,
+        lastLoggedMinutes: WORK_CREDIT_MINUTES,
+      },
       creditWorkMinutes,
       sequenceCompleted: true,
       phaseChanged: true,
@@ -249,6 +291,8 @@ export const reconcileTimerSession = (
         endTimeMs: adjustedEndTimeMs,
         remainingSeconds: clampedSeconds,
         workCredited: true,
+        cycleComplete: false,
+        lastLoggedMinutes: session.lastLoggedMinutes,
       },
       creditWorkMinutes: 0,
       sequenceCompleted: false,
@@ -256,9 +300,17 @@ export const reconcileTimerSession = (
     };
   }
 
-  // Break phase expired
+  // Break phase expired -> enter Cycle Complete prompt without auto-completing task
   return {
-    session: { ...DEFAULT_TIMER_SESSION },
+    session: {
+      mode: 'work',
+      isActive: false,
+      endTimeMs: null,
+      remainingSeconds: POMODORO_TIME,
+      workCredited: true,
+      cycleComplete: true,
+      lastLoggedMinutes: session.lastLoggedMinutes || WORK_CREDIT_MINUTES,
+    },
     creditWorkMinutes: 0,
     sequenceCompleted: true,
     phaseChanged: true,
@@ -272,44 +324,34 @@ export const applyTimerReconciliationToState = (
   const reconciled = reconcileTimerSession(state.timerSession, nowMs);
 
   let projects = state.projects;
-  let activeTaskId = state.activeTaskId;
-  let currentView = state.currentView;
+  const activeTaskId = state.activeTaskId;
+  let timerSession = reconciled.session;
 
-  if (reconciled.creditWorkMinutes > 0) {
-    const targetProjectId =
-      (activeTaskId
-        ? projects.find((p) => p.tasks.some((t) => t.id === activeTaskId))?.id
-        : null) ?? state.activeProjectId;
-
-    if (targetProjectId) {
-      projects = projects.map((p) =>
-        p.id === targetProjectId
-          ? { ...p, timeSpentMinutes: p.timeSpentMinutes + reconciled.creditWorkMinutes }
-          : p
-      );
-    }
+  if (reconciled.creditWorkMinutes > 0 && activeTaskId) {
+    projects = projects.map((p) => {
+      if (!p.tasks.some((t) => t.id === activeTaskId)) return p;
+      return {
+        ...p,
+        timeSpentMinutes: p.timeSpentMinutes + reconciled.creditWorkMinutes,
+        tasks: p.tasks.map((t) =>
+          t.id === activeTaskId
+            ? { ...t, timeSpentMinutes: (t.timeSpentMinutes ?? 0) + reconciled.creditWorkMinutes }
+            : t
+        ),
+      };
+    });
   }
 
-  if (reconciled.sequenceCompleted && activeTaskId) {
-    projects = projects.map((p) =>
-      p.tasks.some((t) => t.id === activeTaskId)
-        ? {
-            ...p,
-            tasks: p.tasks.map((t) => (t.id === activeTaskId ? { ...t, status: 'done' } : t)),
-          }
-        : p
-    );
-    activeTaskId = null;
-    currentView = 'kanban';
+  // If sequence completed without an active task, reset cleanly instead of orphaned cycleComplete
+  if (timerSession.cycleComplete && !activeTaskId) {
+    timerSession = { ...DEFAULT_TIMER_SESSION };
   }
 
   return {
     state: {
       ...state,
       projects,
-      activeTaskId,
-      currentView,
-      timerSession: reconciled.session,
+      timerSession,
     },
     reconciled,
   };
@@ -323,9 +365,13 @@ export const validateAndNormalizeAppState = (
     return createDefaultAppState();
   }
 
-  const projects: Project[] = Array.isArray(raw.projects)
+  let projects: Project[] = Array.isArray(raw.projects)
     ? raw.projects.map(normalizeProject).filter((p): p is Project => p !== null)
     : [];
+
+  if (projects.length === 0) {
+    projects = [createDefaultProject()];
+  }
 
   let activeProjectId: string | null =
     typeof raw.activeProjectId === 'string' ? raw.activeProjectId : null;
@@ -340,7 +386,7 @@ export const validateAndNormalizeAppState = (
     if (activeProjectId !== null) {
       currentView = 'kanban';
     }
-    activeProjectId = projects.length > 0 ? projects[0].id : null;
+    activeProjectId = projects[0].id;
   }
 
   // Validate activeTaskId against existing tasks
@@ -351,6 +397,8 @@ export const validateAndNormalizeAppState = (
       currentView = 'kanban';
       timerSession = { ...DEFAULT_TIMER_SESSION };
     }
+  } else if (timerSession.cycleComplete) {
+    timerSession = { ...DEFAULT_TIMER_SESSION };
   }
 
   const normalized: AppState = {
@@ -405,5 +453,7 @@ export const loadAppState = (nowMs: number = Date.now()): AppState => {
     return migrated;
   }
 
-  return createDefaultAppState();
+  const initial = createDefaultAppState();
+  saveAppState(initial);
+  return initial;
 };

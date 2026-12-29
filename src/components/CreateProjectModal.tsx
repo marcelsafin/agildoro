@@ -9,30 +9,22 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const [title, setTitle] = useState('');
   const [days, setDays] = useState('');
   const [hours, setHours] = useState('');
-  const [errors, setErrors] = useState<{ title: boolean; time: boolean }>({
-    title: false,
-    time: false,
-  });
+  const [titleError, setTitleError] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const d = parseInt(days) || 0;
-    const h = parseInt(hours) || 0;
-    const totalMinutes = (d * 24 + h) * 60;
+    const d = Math.max(0, parseInt(days) || 0);
+    const h = Math.max(0, parseInt(hours) || 0);
 
-    const newErrors = {
-      title: !title.trim(),
-      time: totalMinutes <= 0,
-    };
+    const hasTitleError = !title.trim();
+    setTitleError(hasTitleError);
 
-    setErrors(newErrors);
-
-    if (!newErrors.title && !newErrors.time) {
-      onCreate(title, d, h);
+    if (!hasTitleError) {
+      onCreate(title.trim(), d, h);
       setTitle('');
       setDays('');
       setHours('');
-      setErrors({ title: false, time: false });
+      setTitleError(false);
     }
   };
 
@@ -71,12 +63,12 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
-                if (errors.title) setErrors((prev) => ({ ...prev, title: false }));
+                if (titleError) setTitleError(false);
               }}
-              className={`w-full bg-zinc-950 border ${errors.title ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 text-sm text-white focus:border-zinc-700 outline-none transition-all placeholder:text-zinc-800`}
+              className={`w-full bg-zinc-950 border ${titleError ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 text-sm text-white focus:border-zinc-700 outline-none transition-all placeholder:text-zinc-800`}
               placeholder="e.g. Website Redesign"
             />
-            {errors.title && (
+            {titleError && (
               <span className="text-[10px] text-red-500/50 mt-2 block">
                 Project name is required
               </span>
@@ -86,63 +78,63 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           <div className="grid grid-cols-2 gap-6">
             <div>
               <label className="block text-[10px] uppercase text-zinc-600 font-bold tracking-[0.2em] mb-3">
-                Est. Days
+                Est. Days <span className="text-zinc-700 font-normal normal-case">(optional)</span>
               </label>
               <div className="relative">
                 <input
                   type="number"
                   min="0"
                   value={days}
-                  onChange={(e) => {
-                    setDays(e.target.value);
-                    if (errors.time) setErrors((prev) => ({ ...prev, time: false }));
-                  }}
-                  className={`w-full bg-zinc-950 border ${errors.time ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 pr-12 text-sm text-white focus:border-zinc-700 outline-none transition-all`}
+                  onChange={(e) => setDays(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-900 rounded-xl p-4 pr-14 text-sm text-white focus:border-zinc-700 outline-none transition-all"
                   placeholder="0"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] text-zinc-700 font-bold uppercase tracking-wider">
-                  h/d
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] text-zinc-600 font-bold uppercase tracking-wider">
+                  days
                 </span>
               </div>
             </div>
             <div>
               <label className="block text-[10px] uppercase text-zinc-600 font-bold tracking-[0.2em] mb-3">
-                Est. Hours
+                Est. Hours <span className="text-zinc-700 font-normal normal-case">(optional)</span>
               </label>
-              <input
-                type="number"
-                min="-1"
-                value={hours}
-                onChange={(e) => {
-                  let val = parseInt(e.target.value) || 0;
-                  let currentDays = parseInt(days) || 0;
-
-                  if (val >= 24) {
-                    val = 0;
-                    currentDays += 1;
-                    setDays(currentDays.toString());
-                  } else if (val < 0) {
-                    if (currentDays > 0) {
-                      val = 23;
-                      currentDays -= 1;
-                      setDays(currentDays.toString());
-                    } else {
-                      val = 0;
+              <div className="relative">
+                <input
+                  type="number"
+                  min="-1"
+                  value={hours}
+                  onChange={(e) => {
+                    if (e.target.value === '') {
+                      setHours('');
+                      return;
                     }
-                  }
-                  setHours(val.toString());
-                  if (errors.time) setErrors((prev) => ({ ...prev, time: false }));
-                }}
-                className={`w-full bg-zinc-950 border ${errors.time ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 text-sm text-white focus:border-zinc-700 outline-none transition-all`}
-                placeholder="0"
-              />
+                    let val = parseInt(e.target.value) || 0;
+                    let currentDays = parseInt(days) || 0;
+
+                    if (val >= 24) {
+                      val = 0;
+                      currentDays += 1;
+                      setDays(currentDays.toString());
+                    } else if (val < 0) {
+                      if (currentDays > 0) {
+                        val = 23;
+                        currentDays -= 1;
+                        setDays(currentDays.toString());
+                      } else {
+                        val = 0;
+                      }
+                    }
+                    setHours(val.toString());
+                  }}
+                  className="w-full bg-zinc-950 border border-zinc-900 rounded-xl p-4 pr-12 text-sm text-white focus:border-zinc-700 outline-none transition-all"
+                  placeholder="0"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] text-zinc-600 font-bold uppercase tracking-wider">
+                  hrs
+                </span>
+              </div>
             </div>
           </div>
-          {errors.time && (
-            <span className="text-[10px] text-red-500/50 block">
-              Total time must be greater than 0
-            </span>
-          )}
 
           <div className="pt-4">
             <button

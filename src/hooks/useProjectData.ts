@@ -1,6 +1,11 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { AppState, Project, Task, TaskStatus, TimerSession, ViewType } from '../types';
-import { DEFAULT_TIMER_SESSION, loadAppState, saveAppState } from '../utils/storage';
+import {
+  DEFAULT_TIMER_SESSION,
+  createDefaultProject,
+  loadAppState,
+  saveAppState,
+} from '../utils/storage';
 
 export const useProjectData = () => {
   const [appState, setAppState] = useState<AppState>(() => loadAppState());
@@ -106,14 +111,13 @@ export const useProjectData = () => {
   );
 
   const createProject = useCallback(
-    (title: string, days: number, hours: number) => {
-      let totalMinutes = (days * 24 + hours) * 60;
-      if (totalMinutes <= 0) totalMinutes = 60;
+    (title: string, days = 0, hours = 0) => {
+      const totalMinutes = (days * 24 + hours) * 60;
 
       const newProject: Project = {
         id: crypto.randomUUID(),
-        title,
-        totalTimeMinutes: totalMinutes,
+        title: title.trim(),
+        ...(totalMinutes > 0 ? { totalTimeMinutes: totalMinutes } : {}),
         timeSpentMinutes: 0,
         tasks: [],
       };
@@ -133,16 +137,24 @@ export const useProjectData = () => {
       updateAppState((prev) => {
         const deletedProject = prev.projects.find((p) => p.id === projectId);
         const remaining = prev.projects.filter((p) => p.id !== projectId);
-        const activeProjectId =
-          prev.activeProjectId === projectId
-            ? remaining.length > 0
-              ? remaining[0].id
-              : null
-            : prev.activeProjectId;
-
         const activeTaskDeleted = Boolean(
           prev.activeTaskId && deletedProject?.tasks.some((t) => t.id === prev.activeTaskId)
         );
+
+        if (remaining.length === 0) {
+          const freshProject = createDefaultProject();
+          return {
+            ...prev,
+            projects: [freshProject],
+            activeProjectId: freshProject.id,
+            activeTaskId: activeTaskDeleted ? null : prev.activeTaskId,
+            currentView: activeTaskDeleted ? 'kanban' : prev.currentView,
+            timerSession: activeTaskDeleted ? { ...DEFAULT_TIMER_SESSION } : prev.timerSession,
+          };
+        }
+
+        const activeProjectId =
+          prev.activeProjectId === projectId ? remaining[0].id : prev.activeProjectId;
 
         return {
           ...prev,
@@ -158,15 +170,17 @@ export const useProjectData = () => {
   );
 
   const addTask = useCallback(
-    (title: string) => {
+    (title: string, status: TaskStatus = 'todo'): string => {
       const newTask: Task = {
         id: crypto.randomUUID(),
-        title,
-        status: 'todo',
+        title: title.trim(),
+        status,
         createdAt: Date.now(),
         subtasks: [],
+        timeSpentMinutes: 0,
       };
       updateActiveProject((p) => ({ ...p, tasks: [...p.tasks, newTask] }));
+      return newTask.id;
     },
     [updateActiveProject]
   );
@@ -354,26 +368,27 @@ export const useProjectData = () => {
     [updateAppState]
   );
 
-  const addTimeBudget = useCallback(
-    (minutes: number) => {
+  const logTaskTime = useCallback(
+    (taskId: string, minutes: number) => {
+      if (!taskId || minutes <= 0) return;
       updateAppState((prev) => {
-        const targetProjectId =
-          (prev.activeTaskId
-            ? prev.projects.find((p) => p.tasks.some((t) => t.id === prev.activeTaskId))?.id
-            : null) ?? prev.activeProjectId;
-
-        if (!targetProjectId) return prev;
+        const projectWithTask = prev.projects.find((p) => p.tasks.some((t) => t.id === taskId));
+        if (!projectWithTask) return prev;
 
         return {
           ...prev,
-          projects: prev.projects.map((p) =>
-            p.id === targetProjectId
-              ? {
-                  ...p,
-                  timeSpentMinutes: p.timeSpentMinutes + minutes,
-                }
-              : p
-          ),
+          projects: prev.projects.map((p) => {
+            if (p.id !== projectWithTask.id) return p;
+            return {
+              ...p,
+              timeSpentMinutes: p.timeSpentMinutes + minutes,
+              tasks: p.tasks.map((t) =>
+                t.id === taskId
+                  ? { ...t, timeSpentMinutes: (t.timeSpentMinutes ?? 0) + minutes }
+                  : t
+              ),
+            };
+          }),
         };
       });
     },
@@ -402,6 +417,6 @@ export const useProjectData = () => {
     updateTaskTitle,
     updateSubtaskTitle,
     moveTask,
-    addTimeBudget,
+    logTaskTime,
   };
 };

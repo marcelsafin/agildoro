@@ -13,12 +13,13 @@ export interface Task {
   status: TaskStatus;
   createdAt: number;
   subtasks: Subtask[];
+  timeSpentMinutes?: number;
 }
 
 export interface Project {
   id: string;
   title: string;
-  totalTimeMinutes: number;
+  totalTimeMinutes?: number;
   timeSpentMinutes: number;
   tasks: Task[];
 }
@@ -33,6 +34,8 @@ export interface TimerSession {
   endTimeMs: number | null;
   remainingSeconds: number;
   workCredited: boolean;
+  cycleComplete: boolean;
+  lastLoggedMinutes: number;
 }
 
 export interface AppState {
@@ -61,6 +64,7 @@ export interface ErrorBoundaryState {
 export interface KanbanViewProps {
   project: Project;
   onAddTask: (title: string) => void;
+  onAddAndFocus: (title: string) => void;
   onDelete: (id: string) => void;
   onAddSubtask: (taskId: string, title: string) => void;
   onToggleSubtask: (taskId: string, subtaskId: string) => void;
@@ -69,6 +73,8 @@ export interface KanbanViewProps {
   onMoveTask: (taskId: string, newStatus: TaskStatus, targetIndex: number) => void;
   onUpdateTaskTitle: (taskId: string, newTitle: string) => void;
   onUpdateSubtaskTitle: (taskId: string, subtaskId: string, newTitle: string) => void;
+  onUpdateProjectTitle: (projectId: string, newTitle: string) => void;
+  onDeleteProject: (projectId: string) => void;
   currentSessionMinutes?: number;
   activeTaskId?: string | null;
 }
@@ -77,7 +83,10 @@ export interface MiniTimerProps {
   timeLeft: number;
   mode: 'work' | 'break';
   isActive: boolean;
+  taskTitle: string;
+  cycleComplete?: boolean;
   onClick: () => void;
+  onToggleTimer: () => void;
 }
 
 export interface NavigationProps {
@@ -94,11 +103,19 @@ export interface NavigationProps {
 
 export interface TimerViewProps {
   activeTask?: Task;
+  activeProject?: Project;
+  openTasks?: Task[];
   timeLeft: number;
   isActive: boolean;
   mode: 'work' | 'break';
   totalDuration: number;
+  cycleComplete: boolean;
+  lastLoggedMinutes: number;
   onToggleTimer: () => void;
+  onContinueFocus: () => void;
+  onMarkDone: () => void;
+  onSelectTask?: (taskId: string) => void;
+  onAddSubtask?: (taskId: string, title: string) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
   onClearActiveTask?: () => void;
   onClose?: () => void;
