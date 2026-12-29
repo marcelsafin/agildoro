@@ -43,56 +43,56 @@ export const Navigation: React.FC<NavigationProps> = ({
         isDestructive
       />
 
-      {/* Mobile Bottom Navigation - Projects List */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-zinc-950 border-t border-zinc-900 flex items-center overflow-x-auto px-4 gap-4 z-50">
-        <button
-          onClick={onAddProject}
-          className="flex flex-col items-center justify-center min-w-[3rem] text-zinc-500"
-        >
-          <div className="w-6 h-6 rounded-full border border-dashed border-zinc-600 flex items-center justify-center">
-            <span className="text-sm">+</span>
-          </div>
-          <span className="text-[10px] mt-1 font-bold uppercase tracking-wider">New</span>
-        </button>
-        {projects.map((p) => (
+      {/* Mobile Bottom Navigation - Projects List (hidden in timer view to prevent overlap) */}
+      {currentView !== 'timer' && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-zinc-950 border-t border-zinc-900 flex items-center overflow-x-auto px-4 gap-4 z-50">
           <button
-            key={p.id}
-            onClick={() => onSelectProject(p.id)}
-            className={`flex flex-col items-center justify-center whitespace-nowrap px-2 transition-colors ${
-              activeProjectId === p.id && currentView === 'kanban'
-                ? 'text-blue-500'
-                : 'text-zinc-500 hover:text-zinc-300'
-            }`}
+            onClick={onAddProject}
+            className="flex flex-col items-center justify-center min-w-[3rem] text-zinc-500"
           >
-            <svg className="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="w-6 h-6 rounded-full border border-dashed border-zinc-600 flex items-center justify-center">
+              <span className="text-sm">+</span>
+            </div>
+            <span className="text-[10px] mt-1 font-bold uppercase tracking-wider">New</span>
+          </button>
+          {projects.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => onSelectProject(p.id)}
+              className={`flex flex-col items-center justify-center whitespace-nowrap px-2 transition-colors ${
+                activeProjectId === p.id && currentView === 'kanban'
+                  ? 'text-blue-500'
+                  : 'text-zinc-500 hover:text-zinc-300'
+              }`}
+            >
+              <svg className="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.5}
+                  d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                />
+              </svg>
+              <span className="text-[10px] uppercase font-bold tracking-wider">{p.title}</span>
+            </button>
+          ))}
+          {/* Always show timer if active */}
+          <button
+            onClick={() => onViewChange('timer')}
+            className="flex flex-col items-center justify-center ml-auto pl-4 border-l border-zinc-900 text-zinc-600"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={1.5}
-                d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            <span className="text-[10px] uppercase font-bold tracking-wider">{p.title}</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider">Timer</span>
           </button>
-        ))}
-        {/* Always show timer if active */}
-        <button
-          onClick={() => onViewChange('timer')}
-          className={`flex flex-col items-center justify-center ml-auto pl-4 border-l border-zinc-900 ${
-            currentView === 'timer' ? 'text-blue-500' : 'text-zinc-600'
-          }`}
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.5}
-              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <span className="text-[10px] uppercase font-bold tracking-wider">Timer</span>
-        </button>
-      </nav>
+        </nav>
+      )}
 
       {/* Desktop Sidebar Navigation */}
       <aside
