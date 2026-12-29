@@ -58,7 +58,18 @@ function App() {
   });
 
   const handleStartFocus = (taskId: string) => {
+    const task = projects.flatMap((p) => p.tasks).find((t) => t.id === taskId);
+    if (task && task.status === 'todo') {
+      updateTaskStatus(taskId, 'in-progress');
+    }
     setActiveTaskId(taskId);
+    setCurrentView('timer');
+    timer.resetTimer(true);
+  };
+
+  const handleAddAndFocus = (title: string) => {
+    const newTaskId = addTask(title, 'in-progress');
+    setActiveTaskId(newTaskId);
     setCurrentView('timer');
     timer.resetTimer(true);
   };
@@ -103,6 +114,7 @@ function App() {
               <KanbanView
                 project={activeProject}
                 onAddTask={addTask}
+                onAddAndFocus={handleAddAndFocus}
                 onDelete={deleteTask}
                 onAddSubtask={addSubtask}
                 onToggleSubtask={toggleSubtask}

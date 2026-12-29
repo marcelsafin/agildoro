@@ -10,7 +10,7 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
 export const KanbanView: React.FC<KanbanViewProps> = ({
   project,
   onAddTask,
-
+  onAddAndFocus,
   onDelete,
   onAddSubtask,
   onToggleSubtask,
@@ -24,6 +24,18 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 }) => {
   const [newTaskTitle, setNewTaskTitle] = React.useState('');
   const [isAdding, setIsAdding] = React.useState(false);
+  const composerInputRef = React.useRef<HTMLInputElement>(null);
+
+  const isBoardEmpty = project.tasks.length === 0;
+  const isComposerOpen = isAdding || isBoardEmpty;
+
+  React.useEffect(() => {
+    setIsAdding(false);
+    setNewTaskTitle('');
+    if (project.tasks.length === 0) {
+      composerInputRef.current?.focus();
+    }
+  }, [project.id, project.tasks.length]);
 
   // Inline editing state
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -66,9 +78,21 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (newTaskTitle.trim()) {
-      onAddTask(newTaskTitle);
+      onAddTask(newTaskTitle.trim());
       setNewTaskTitle('');
       setIsAdding(false);
+    } else {
+      composerInputRef.current?.focus();
+    }
+  };
+
+  const handleAddAndFocusClick = () => {
+    if (newTaskTitle.trim()) {
+      onAddAndFocus(newTaskTitle.trim());
+      setNewTaskTitle('');
+      setIsAdding(false);
+    } else {
+      composerInputRef.current?.focus();
     }
   };
 
@@ -125,7 +149,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     }
   };
 
-  const { statsString, percentUsed } = React.useMemo(() => {
+  const { statsString, percentUsed, hasBudget } = React.useMemo(() => {
     const spentMinutes = project.timeSpentMinutes + (currentSessionMinutes || 0);
     const totalMinutes = project.totalTimeMinutes;
 
@@ -137,10 +161,22 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     };
 
     const spentStr = formatTime(spentMinutes);
-    const totalStr = formatTime(totalMinutes);
 
+    if (!totalMinutes || totalMinutes <= 0) {
+      return {
+        statsString: `${spentStr} logged`,
+        percentUsed: 0,
+        hasBudget: false,
+      };
+    }
+
+    const totalStr = formatTime(totalMinutes);
     const percent = Math.min(100, (spentMinutes / totalMinutes) * 100);
-    return { statsString: `${spentStr} / ${totalStr}`, percentUsed: percent };
+    return {
+      statsString: `${spentStr} / ${totalStr}`,
+      percentUsed: percent,
+      hasBudget: true,
+    };
   }, [project.timeSpentMinutes, project.totalTimeMinutes, currentSessionMinutes]);
 
   return (
@@ -150,12 +186,14 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
         <div>
           <h1 className="text-2xl font-light text-white tracking-tight">{project.title}</h1>
           <div className="flex items-center gap-2 mt-1">
-            <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
-              <div
-                className={`h-full ${percentUsed > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
-                style={{ width: `${percentUsed}%` }}
-              />
-            </div>
+            {hasBudget && (
+              <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
+                <div
+                  className={`h-full ${percentUsed > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
+                  style={{ width: `${percentUsed}%` }}
+                />
+              </div>
+            )}
             <span className="text-xs text-zinc-500 font-mono">{statsString}</span>
           </div>
         </div>
@@ -308,7 +346,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       {/* Actions */}
                       <div className="mt-3 flex items-center justify-between pt-2 border-t border-zinc-800/50">
                         <div className="flex gap-2">
-                          {col.id === 'in-progress' && (
+                          {(col.id === 'todo' || col.id === 'in-progress') && (
                             <button
                               onClick={() => !activeTaskId && onStartFocus(task.id)}
                               disabled={!!activeTaskId && activeTaskId !== task.id}
@@ -357,45 +395,67 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                     )}
                   </React.Fragment>
                 ))}
-              </div>
-
-              {/* Add Task Button at Bottom of To Do */}
-              {col.id === 'todo' && (
-                <div className="p-3 border-t border-zinc-800/50 bg-zinc-900/30">
-                  {isAdding ? (
-                    <form onSubmit={handleSubmit} className="space-y-2">
-                      <input
-                        autoFocus
-                        type="text"
-                        value={newTaskTitle}
-                        onChange={(e) => setNewTaskTitle(e.target.value)}
-                        placeholder="Task title..."
-                        className="w-full bg-zinc-950 border border-blue-500/50 rounded p-2 text-sm text-white outline-none"
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="submit"
-                          className="flex-1 bg-blue-600 text-xs text-white py-1.5 rounded hover:bg-blue-500 font-medium"
-                        >
-                          Add
-                        </button>
+                {/* Inline Task Composer inside To Do when open */}
+                {col.id === 'todo' && isComposerOpen && (
+                  <form onSubmit={handleSubmit} className="p-1 space-y-2.5">
+                    <input
+                      ref={composerInputRef}
+                      autoFocus
+                      type="text"
+                      value={newTaskTitle}
+                      onChange={(e) => setNewTaskTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape' && !isBoardEmpty) {
+                          setIsAdding(false);
+                          setNewTaskTitle('');
+                        }
+                      }}
+                      placeholder="Task title..."
+                      className="w-full rounded-lg border border-blue-500/70 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500 ring-1 ring-blue-500/30 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleAddAndFocusClick}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-500"
+                      >
+                        <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                        <span>Add &amp; Focus</span>
+                      </button>
+                      <button
+                        type="submit"
+                        className="rounded-md bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-700"
+                      >
+                        Add
+                      </button>
+                      {!isBoardEmpty && (
                         <button
                           type="button"
-                          onClick={() => setIsAdding(false)}
-                          className="flex-1 bg-zinc-800 text-xs text-zinc-400 py-1.5 rounded hover:bg-zinc-700"
+                          onClick={() => {
+                            setIsAdding(false);
+                            setNewTaskTitle('');
+                          }}
+                          className="ml-auto rounded-md px-2 py-1.5 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
                         >
                           Cancel
                         </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <button
-                      onClick={() => setIsAdding(true)}
-                      className="w-full py-2 text-xs text-zinc-500 border border-dashed border-zinc-800 rounded hover:border-zinc-700 hover:text-zinc-400 hover:bg-zinc-900 transition-all"
-                    >
-                      + Add Task
-                    </button>
-                  )}
+                      )}
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              {/* Add Task Button at Bottom of To Do when composer is collapsed */}
+              {col.id === 'todo' && !isComposerOpen && (
+                <div className="p-3 border-t border-zinc-800/50 bg-zinc-900/30">
+                  <button
+                    onClick={() => setIsAdding(true)}
+                    className="w-full py-2 text-xs text-zinc-500 border border-dashed border-zinc-800 rounded hover:border-zinc-700 hover:text-zinc-400 hover:bg-zinc-900 transition-all"
+                  >
+                    + Add Task
+                  </button>
                 </div>
               )}
             </div>
