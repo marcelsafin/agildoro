@@ -4,33 +4,34 @@ import { useDebounce } from './useDebounce';
 
 const STORAGE_KEY = 'focusloop_data_v3';
 
-export const useProjectData = () => {
-  const [projects, setProjects] = useState<Project[]>(() => {
-    const savedData = localStorage.getItem(STORAGE_KEY);
-    if (savedData) {
-      try {
-        const parsed = JSON.parse(savedData) as AppState;
-        return parsed.projects || [];
-      } catch (e: unknown) {
-        console.error('Failed to load data', e);
-        return [];
-      }
-    }
-    return [];
-  });
+const createDefaultProject = (): Project => ({
+  id: crypto.randomUUID(),
+  title: 'Today',
+  timeSpentMinutes: 0,
+  tasks: [],
+});
 
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
-    const savedData = localStorage.getItem(STORAGE_KEY);
-    if (savedData) {
-      try {
-        const parsed = JSON.parse(savedData) as AppState;
-        return parsed.projects && parsed.projects.length > 0 ? parsed.projects[0].id : null;
-      } catch {
-        return null;
+const loadInitialProjects = (): Project[] => {
+  const savedData = localStorage.getItem(STORAGE_KEY);
+  if (savedData) {
+    try {
+      const parsed = JSON.parse(savedData) as AppState;
+      if (Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+        return parsed.projects;
       }
+    } catch (e: unknown) {
+      console.error('Failed to load data', e);
     }
-    return null;
-  });
+  }
+  return [createDefaultProject()];
+};
+
+export const useProjectData = () => {
+  const [projects, setProjects] = useState<Project[]>(loadInitialProjects);
+
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(() =>
+    projects.length > 0 ? projects[0].id : null
+  );
 
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
 
@@ -50,14 +51,13 @@ export const useProjectData = () => {
     setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, title: newTitle } : p)));
   };
 
-  const createProject = (title: string, days: number, hours: number) => {
-    let totalMinutes = (days * 24 + hours) * 60;
-    if (totalMinutes <= 0) totalMinutes = 60;
+  const createProject = (title: string, days = 0, hours = 0) => {
+    const totalMinutes = (days * 24 + hours) * 60;
 
     const newProject: Project = {
       id: crypto.randomUUID(),
-      title,
-      totalTimeMinutes: totalMinutes,
+      title: title.trim(),
+      ...(totalMinutes > 0 ? { totalTimeMinutes: totalMinutes } : {}),
       timeSpentMinutes: 0,
       tasks: [],
     };
@@ -68,22 +68,36 @@ export const useProjectData = () => {
   };
 
   const deleteProject = (projectId: string) => {
+    const deletedProject = projects.find((p) => p.id === projectId);
     const remaining = projects.filter((p) => p.id !== projectId);
+
+    if (activeTaskId && deletedProject?.tasks.some((t) => t.id === activeTaskId)) {
+      setActiveTaskId(null);
+    }
+
+    if (remaining.length === 0) {
+      const freshProject = createDefaultProject();
+      setProjects([freshProject]);
+      setActiveProjectId(freshProject.id);
+      return;
+    }
+
     setProjects(remaining);
     if (activeProjectId === projectId) {
-      setActiveProjectId(remaining.length > 0 ? remaining[0].id : null);
+      setActiveProjectId(remaining[0].id);
     }
   };
 
-  const addTask = (title: string) => {
+  const addTask = (title: string, status: TaskStatus = 'todo'): string => {
     const newTask: Task = {
       id: crypto.randomUUID(),
-      title,
-      status: 'todo',
+      title: title.trim(),
+      status,
       createdAt: Date.now(),
       subtasks: [],
     };
     updateActiveProject((p) => ({ ...p, tasks: [...p.tasks, newTask] }));
+    return newTask.id;
   };
 
   const updateProjectForTask = (taskId: string, updater: (p: Project) => Project) => {
