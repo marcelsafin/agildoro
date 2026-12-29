@@ -73,6 +73,21 @@ function App() {
     timer.resetTimer(true);
   };
 
+  const handleAddAndFocus = (title: string) => {
+    const newTaskId = addTask(title, 'in-progress');
+    setActiveTaskId(newTaskId);
+    setCurrentView('timer');
+    timer.resetTimer(true);
+  };
+
+  const handleDeleteProject = (projectId: string) => {
+    const deletedProject = projects.find((p) => p.id === projectId);
+    if (activeTaskId && deletedProject?.tasks.some((t) => t.id === activeTaskId)) {
+      timer.resetTimer();
+    }
+    deleteProject(projectId);
+  };
+
   const activeTask = projects.flatMap((p) => p.tasks).find((t) => t.id === activeTaskId);
 
   const openTasks = React.useMemo(() => {
@@ -94,7 +109,7 @@ function App() {
         onAddProject={() => setIsModalOpen(true)}
         currentView={currentView}
         onViewChange={setCurrentView}
-        onDeleteProject={deleteProject}
+        onDeleteProject={handleDeleteProject}
         onUpdateProjectTitle={updateProjectTitle}
         isOpen={isSidebarOpen}
       />
@@ -120,8 +135,10 @@ function App() {
           {currentView === 'kanban' ? (
             activeProject ? (
               <KanbanView
+                key={activeProject.id}
                 project={activeProject}
                 onAddTask={addTask}
+                onAddAndFocus={handleAddAndFocus}
                 onDelete={(taskId) => {
                   if (taskId === activeTaskId) {
                     timer.resetTimer();
@@ -133,6 +150,8 @@ function App() {
                 onDeleteSubtask={deleteSubtask}
                 onUpdateTaskTitle={updateTaskTitle}
                 onUpdateSubtaskTitle={updateSubtaskTitle}
+                onUpdateProjectTitle={updateProjectTitle}
+                onDeleteProject={handleDeleteProject}
                 onStartFocus={handleStartFocus}
                 onMoveTask={(taskId, newStatus, targetIndex) => {
                   if (taskId === activeTaskId && newStatus === 'done') {
