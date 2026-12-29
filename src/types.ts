@@ -18,7 +18,7 @@ export interface Task {
 export interface Project {
   id: string;
   title: string;
-  totalTimeMinutes: number;
+  totalTimeMinutes?: number;
   timeSpentMinutes: number;
   tasks: Task[];
 }
@@ -46,6 +46,7 @@ export interface ErrorBoundaryState {
 export interface KanbanViewProps {
   project: Project;
   onAddTask: (title: string) => void;
+  onAddAndFocus: (title: string) => void;
   onDelete: (id: string) => void;
   onAddSubtask: (taskId: string, title: string) => void;
   onToggleSubtask: (taskId: string, subtaskId: string) => void;
@@ -64,7 +65,9 @@ export interface MiniTimerProps {
   timeLeft: number;
   mode: 'work' | 'break';
   isActive: boolean;
+  taskTitle: string;
   onClick: () => void;
+  onToggleTimer: () => void;
 }
 
 export interface NavigationProps {
@@ -81,11 +84,14 @@ export interface NavigationProps {
 
 export interface TimerViewProps {
   activeTask?: Task;
+  openTasks?: Task[];
   timeLeft: number;
   isActive: boolean;
   mode: 'work' | 'break';
   totalDuration: number;
   onToggleTimer: () => void;
+  onSelectTask?: (taskId: string) => void;
+  onAddSubtask?: (taskId: string, title: string) => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
   onClearActiveTask?: () => void;
   onClose?: () => void;
