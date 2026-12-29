@@ -26,18 +26,18 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const offset = circumference - progress * circumference;
 
   return (
-    <div className="h-full w-full relative flex flex-col overflow-hidden">
+    <div className="min-h-screen w-full relative flex flex-col pb-20 md:pb-0">
       {/* Top Navigation Bar */}
-      <div className="h-[77px] flex-shrink-0 flex items-center px-8 relative">
-        <div className="w-full max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center">
+      <div className="min-h-[77px] py-3 flex-shrink-0 flex items-center px-4 sm:px-8 relative">
+        <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center min-w-0">
             <div
-              className={`flex flex-col transition-opacity duration-300 ${activeTask ? 'opacity-100' : 'opacity-0'}`}
+              className={`flex flex-col min-w-0 transition-opacity duration-300 ${activeTask ? 'opacity-100' : 'opacity-0'}`}
             >
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 mb-0.5">
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted mb-0.5">
                 Current Task
               </span>
-              <span className="text-xs font-semibold text-blue-500 truncate max-w-[400px]">
+              <span className="text-xs font-semibold text-accent-focus break-words">
                 {activeTask?.title || 'None'}
               </span>
             </div>
@@ -46,7 +46,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           {onClose && (
             <button
               onClick={onClose}
-              className="p-2 -mr-2 text-zinc-500 hover:text-white transition-all hover:rotate-90 duration-500"
+              className="p-2 -mr-2 flex-shrink-0 text-text-muted hover:text-text-primary transition-all hover:rotate-90 duration-500"
               title="Back to board"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -63,18 +63,18 @@ export const TimerView: React.FC<TimerViewProps> = ({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex w-full max-w-6xl mx-auto px-8 overflow-hidden relative">
-        {/* Left Side: Subtask List */}
+      <div className="flex-1 flex flex-col lg:flex-row w-full max-w-6xl mx-auto px-4 sm:px-8 gap-8 lg:gap-0 relative">
+        {/* Left Side (Desktop) / Stacked Section Below Timer (< 1024px): Subtask List */}
         <div
-          className={`hidden lg:flex flex-col w-64 pt-8 pb-12 flex-shrink-0 transition-all duration-700 ${activeTask ? 'opacity-100' : 'opacity-0'}`}
+          className={`order-2 lg:order-1 flex flex-col w-full lg:w-64 pt-6 lg:pt-8 pb-6 lg:pb-12 border-t border-border-control lg:border-t-0 flex-shrink-0 transition-all duration-700 ${activeTask ? 'opacity-100' : 'hidden lg:flex lg:opacity-0 pointer-events-none'}`}
         >
           <div className="flex items-center space-x-2 mb-6">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted">
               Checklist
             </span>
           </div>
 
-          <div className="relative space-y-4 overflow-y-auto custom-scrollbar-subtle pb-4 pr-4">
+          <div className="relative space-y-4 lg:overflow-y-auto custom-scrollbar-subtle pb-4 pr-2">
             {activeTask?.subtasks.map((st) => (
               <button
                 key={st.id}
@@ -84,24 +84,24 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 className="group flex items-center gap-4 text-left w-full relative"
               >
                 <div
-                  className={`w-2 h-2 rounded-full border transition-all flex-shrink-0 ${st.completed ? 'bg-blue-600 border-blue-600' : 'bg-zinc-950 border-zinc-800 group-hover:border-zinc-500'}`}
+                  className={`w-2.5 h-2.5 rounded-full border transition-all flex-shrink-0 ${st.completed ? 'bg-accent-focus border-accent-focus' : 'bg-surface-elevated border-border-control group-hover:border-border-focus'}`}
                 />
                 <span
-                  className={`text-[12px] font-medium transition-all duration-300 ${st.completed ? 'text-zinc-600 line-through' : 'text-zinc-400 group-hover:text-zinc-200'}`}
+                  className={`text-xs font-medium break-words min-w-0 transition-all duration-300 ${st.completed ? 'text-text-muted line-through' : 'text-text-secondary group-hover:text-text-primary'}`}
                 >
                   {st.title}
                 </span>
               </button>
             ))}
             {activeTask && (!activeTask.subtasks || activeTask.subtasks.length === 0) && (
-              <p className="text-[11px] text-zinc-700 italic">No subtasks defined</p>
+              <p className="text-xs text-text-muted italic">No subtasks defined</p>
             )}
           </div>
         </div>
 
         {/* Center: Hero Timer Display */}
-        <div className="flex-1 flex flex-col items-center justify-center relative">
-          <div className="relative w-80 h-80 flex items-center justify-center mb-12 flex-shrink-0">
+        <div className="order-1 lg:order-2 flex-1 flex flex-col items-center justify-center relative py-4">
+          <div className="relative w-full max-w-80 aspect-square flex items-center justify-center mb-8 sm:mb-12 flex-shrink-0">
             <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle
                 cx="50"
@@ -121,16 +121,22 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 strokeDasharray={circumference}
                 strokeDashoffset={offset}
                 strokeLinecap="round"
-                className={`${mode === 'work' ? 'text-blue-500' : 'text-emerald-500'} transition-all duration-1000 ease-linear`}
+                className={`${mode === 'work' ? 'text-accent-focus' : 'text-accent-rest'} transition-all duration-1000 ease-linear`}
               />
             </svg>
 
-            <div className="text-center z-10 select-none">
-              <div className="text-[80px] font-extralight tabular-nums text-white leading-none tracking-tighter">
+            <div className="text-center z-10 select-none px-4">
+              <div className="text-[clamp(2.75rem,16vw,5rem)] font-extralight tabular-nums text-text-primary leading-none tracking-tighter">
                 {formatTime(timeLeft)}
               </div>
               <div
-                className={`text-[10px] font-bold uppercase tracking-[0.4em] mt-6 transition-colors duration-500 ${mode === 'work' ? 'text-blue-500/40' : 'text-emerald-500/40'}`}
+                className={`text-[10px] font-bold uppercase tracking-[0.4em] mt-4 sm:mt-6 transition-colors duration-500 ${
+                  !isActive
+                    ? 'text-text-muted'
+                    : mode === 'work'
+                      ? 'text-accent-focus'
+                      : 'text-accent-rest'
+                }`}
               >
                 {isActive ? (mode === 'work' ? 'Focusing' : 'Resting') : 'Paused'}
               </div>
@@ -140,7 +146,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           <div className="flex items-center">
             <button
               onClick={onToggleTimer}
-              className="w-16 h-16 rounded-full border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 transition-all duration-300 active:scale-95"
+              className="w-16 h-16 rounded-full border border-border-control flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-card hover:border-border-focus transition-all duration-300 active:scale-95"
             >
               {isActive ? (
                 <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
@@ -156,18 +162,18 @@ export const TimerView: React.FC<TimerViewProps> = ({
         </div>
 
         {/* Right Side: Balancing Spacer */}
-        <div className="hidden lg:block w-64 flex-shrink-0" />
+        <div className="hidden lg:block lg:order-3 w-64 flex-shrink-0" />
       </div>
 
       {/* Bottom Footer Area */}
-      <div className="h-[81px] flex-shrink-0 flex items-center justify-center relative">
+      <div className="min-h-[81px] py-4 flex-shrink-0 flex items-center justify-center relative">
         <div className="w-full max-w-6xl mx-auto flex justify-center">
           {onClearActiveTask && activeTask && (
             <button onClick={onClearActiveTask} className="group flex flex-col items-center">
-              <span className="text-zinc-600 group-hover:text-red-500 transition-colors text-[10px] font-bold uppercase tracking-[0.2em] py-1">
+              <span className="text-text-muted group-hover:text-accent-danger transition-colors text-[10px] font-bold uppercase tracking-[0.2em] py-1">
                 Stop Session
               </span>
-              <div className="h-px w-0 bg-red-500 group-hover:w-full transition-all duration-500" />
+              <div className="h-px w-0 bg-accent-danger group-hover:w-full transition-all duration-500" />
             </button>
           )}
         </div>

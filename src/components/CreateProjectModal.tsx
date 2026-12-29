@@ -39,15 +39,15 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="bg-black border border-zinc-800/50 rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-[380px] overflow-hidden animate-in zoom-in-95 duration-300">
-        <div className="p-8 pb-4 flex justify-between items-center">
-          <h2 className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.3em]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
+      <div className="bg-surface-canvas border border-border-control rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-[380px] my-auto overflow-hidden animate-in zoom-in-95 duration-300">
+        <div className="p-6 sm:p-8 pb-4 flex justify-between items-center">
+          <h2 className="text-[10px] font-bold text-text-muted uppercase tracking-[0.3em]">
             New Project
           </h2>
           <button
             onClick={onClose}
-            className="p-1 -mr-1 text-zinc-600 hover:text-white transition-colors"
+            className="p-1 -mr-1 text-text-muted hover:text-text-primary transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -60,9 +60,9 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 pt-4 space-y-8">
+        <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-4 space-y-6 sm:space-y-8">
           <div>
-            <label className="block text-[10px] uppercase text-zinc-600 font-bold tracking-[0.2em] mb-3">
+            <label className="block text-[10px] uppercase text-text-muted font-bold tracking-[0.2em] mb-3">
               Project Name
             </label>
             <input
@@ -73,19 +73,19 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 setTitle(e.target.value);
                 if (errors.title) setErrors((prev) => ({ ...prev, title: false }));
               }}
-              className={`w-full bg-zinc-950 border ${errors.title ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 text-sm text-white focus:border-zinc-700 outline-none transition-all placeholder:text-zinc-800`}
+              className={`w-full bg-surface-elevated border ${errors.title ? 'border-accent-danger' : 'border-border-control'} rounded-xl p-4 text-sm text-text-primary focus:border-border-focus outline-none transition-all placeholder:text-text-muted`}
               placeholder="e.g. Website Redesign"
             />
             {errors.title && (
-              <span className="text-[10px] text-red-500/50 mt-2 block">
+              <span className="text-[10px] text-accent-danger mt-2 block">
                 Project name is required
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             <div>
-              <label className="block text-[10px] uppercase text-zinc-600 font-bold tracking-[0.2em] mb-3">
+              <label className="block text-[10px] uppercase text-text-muted font-bold tracking-[0.2em] mb-3">
                 Est. Days
               </label>
               <div className="relative">
@@ -97,16 +97,16 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                     setDays(e.target.value);
                     if (errors.time) setErrors((prev) => ({ ...prev, time: false }));
                   }}
-                  className={`w-full bg-zinc-950 border ${errors.time ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 pr-12 text-sm text-white focus:border-zinc-700 outline-none transition-all`}
+                  className={`w-full bg-surface-elevated border ${errors.time ? 'border-accent-danger' : 'border-border-control'} rounded-xl p-4 pr-12 text-sm text-text-primary focus:border-border-focus outline-none transition-all placeholder:text-text-muted`}
                   placeholder="0"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] text-zinc-700 font-bold uppercase tracking-wider">
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] text-text-muted font-bold uppercase tracking-wider">
                   h/d
                 </span>
               </div>
             </div>
             <div>
-              <label className="block text-[10px] uppercase text-zinc-600 font-bold tracking-[0.2em] mb-3">
+              <label className="block text-[10px] uppercase text-text-muted font-bold tracking-[0.2em] mb-3">
                 Est. Hours
               </label>
               <input
@@ -133,13 +133,13 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                   setHours(val.toString());
                   if (errors.time) setErrors((prev) => ({ ...prev, time: false }));
                 }}
-                className={`w-full bg-zinc-950 border ${errors.time ? 'border-red-900' : 'border-zinc-900'} rounded-xl p-4 text-sm text-white focus:border-zinc-700 outline-none transition-all`}
+                className={`w-full bg-surface-elevated border ${errors.time ? 'border-accent-danger' : 'border-border-control'} rounded-xl p-4 text-sm text-text-primary focus:border-border-focus outline-none transition-all placeholder:text-text-muted`}
                 placeholder="0"
               />
             </div>
           </div>
           {errors.time && (
-            <span className="text-[10px] text-red-500/50 block">
+            <span className="text-[10px] text-accent-danger block">
               Total time must be greater than 0
             </span>
           )}
@@ -147,7 +147,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           <div className="pt-4">
             <button
               type="submit"
-              className="w-full bg-transparent border border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-900 hover:border-zinc-700 font-bold text-[11px] uppercase tracking-[0.3em] py-5 rounded-xl transition-all active:scale-[0.98]"
+              className="w-full bg-transparent border border-border-control text-text-secondary hover:text-text-primary hover:bg-surface-card hover:border-border-focus font-bold text-[11px] uppercase tracking-[0.3em] py-5 rounded-xl transition-all active:scale-[0.98]"
             >
               Create Project
             </button>

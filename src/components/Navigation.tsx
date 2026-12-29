@@ -44,12 +44,12 @@ export const Navigation: React.FC<NavigationProps> = ({
       />
 
       {/* Mobile Bottom Navigation - Projects List */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-zinc-950 border-t border-zinc-900 flex items-center overflow-x-auto px-4 gap-4 z-50">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 min-h-16 py-2 bg-surface-elevated border-t border-border-control flex items-center overflow-x-auto px-4 gap-4 z-50 safe-area-inset-bottom">
         <button
           onClick={onAddProject}
-          className="flex flex-col items-center justify-center min-w-[3rem] text-zinc-500"
+          className="flex flex-col items-center justify-center min-w-[3rem] text-text-muted hover:text-text-primary transition-colors"
         >
-          <div className="w-6 h-6 rounded-full border border-dashed border-zinc-600 flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full border border-dashed border-border-control flex items-center justify-center">
             <span className="text-sm">+</span>
           </div>
           <span className="text-[10px] mt-1 font-bold uppercase tracking-wider">New</span>
@@ -60,8 +60,8 @@ export const Navigation: React.FC<NavigationProps> = ({
             onClick={() => onSelectProject(p.id)}
             className={`flex flex-col items-center justify-center whitespace-nowrap px-2 transition-colors ${
               activeProjectId === p.id && currentView === 'kanban'
-                ? 'text-blue-500'
-                : 'text-zinc-500 hover:text-zinc-300'
+                ? 'text-accent-focus'
+                : 'text-text-muted hover:text-text-primary'
             }`}
           >
             <svg className="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,8 +78,10 @@ export const Navigation: React.FC<NavigationProps> = ({
         {/* Always show timer if active */}
         <button
           onClick={() => onViewChange('timer')}
-          className={`flex flex-col items-center justify-center ml-auto pl-4 border-l border-zinc-900 ${
-            currentView === 'timer' ? 'text-blue-500' : 'text-zinc-600'
+          className={`flex flex-col items-center justify-center ml-auto pl-4 border-l border-border-control transition-colors ${
+            currentView === 'timer'
+              ? 'text-accent-focus'
+              : 'text-text-muted hover:text-text-primary'
           }`}
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -96,24 +98,26 @@ export const Navigation: React.FC<NavigationProps> = ({
 
       {/* Desktop Sidebar Navigation */}
       <aside
-        className={`hidden md:flex flex-col transition-all duration-500 ease-in-out border-r border-zinc-900 flex-shrink-0 ${
-          isOpen ? 'w-64 opacity-100 p-6 pt-0' : 'w-0 opacity-0 p-0 pointer-events-none'
-        } bg-black h-full overflow-hidden`}
+        className={`hidden md:flex flex-col transition-all duration-500 ease-in-out flex-shrink-0 ${
+          isOpen
+            ? 'w-64 opacity-100 p-6 pt-0 border-r border-border-control'
+            : 'w-0 opacity-0 p-0 border-r-0 pointer-events-none'
+        } bg-surface-canvas md:sticky md:top-0 md:h-screen overflow-hidden`}
       >
-        <div className="h-[77px] flex items-center justify-between shrink-0">
-          <span className="text-xl font-bold tracking-tight text-white whitespace-nowrap">
-            Agildoro<span className="text-blue-500">.</span>
+        <div className="min-h-[77px] py-3 flex items-center justify-between shrink-0">
+          <span className="text-xl font-bold tracking-tight text-text-primary whitespace-nowrap">
+            Agildoro<span className="text-accent-focus">.</span>
           </span>
         </div>
-        <div className="h-px bg-zinc-900 w-full mb-8" />
+        <div className="h-px bg-border-control w-full mb-8" />
 
         <div className="flex items-center justify-between mb-4">
-          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-[0.2em]">
+          <span className="text-[10px] font-bold text-text-muted uppercase tracking-[0.2em]">
             My Projects
           </span>
           <button
             onClick={onAddProject}
-            className="p-1.5 -mr-1.5 text-zinc-600 hover:text-white transition-colors"
+            className="p-1.5 -mr-1.5 text-text-muted hover:text-text-primary transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -133,8 +137,8 @@ export const Navigation: React.FC<NavigationProps> = ({
               onClick={() => onSelectProject(p.id)}
               className={`group flex items-center justify-between px-3 py-2.5 rounded-xl transition-all w-full text-left cursor-pointer ${
                 activeProjectId === p.id && currentView === 'kanban'
-                  ? 'bg-zinc-800/50 text-white'
-                  : 'text-zinc-500 hover:bg-zinc-800/30 hover:text-zinc-300'
+                  ? 'bg-surface-card text-text-primary'
+                  : 'text-text-muted hover:bg-surface-card/60 hover:text-text-primary'
               }`}
             >
               {editingId === p.id ? (
@@ -149,13 +153,13 @@ export const Navigation: React.FC<NavigationProps> = ({
                     if (e.key === 'Escape') setEditingId(null);
                   }}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full bg-black text-white text-sm border border-zinc-800 rounded-lg px-2 py-1 outline-none focus:border-zinc-600 transition-all font-light"
+                  className="w-full bg-surface-canvas text-text-primary text-sm border border-border-control rounded-lg px-2 py-1 outline-none focus:border-border-focus transition-all font-light"
                 />
               ) : (
                 <>
                   <div className="flex items-center space-x-3 flex-1 min-w-0 mr-4">
                     <svg
-                      className={`w-4 h-4 flex-shrink-0 transition-colors ${activeProjectId === p.id && currentView === 'kanban' ? 'text-blue-500' : 'text-zinc-700 group-hover:text-zinc-500'}`}
+                      className={`w-4 h-4 flex-shrink-0 transition-colors ${activeProjectId === p.id && currentView === 'kanban' ? 'text-accent-focus' : 'text-text-muted group-hover:text-text-secondary'}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -173,7 +177,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                     <button
                       onClick={(e) => startEditing(e, p)}
-                      className="p-1.5 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                      className="p-1.5 text-text-muted hover:text-text-primary hover:bg-white/5 rounded-lg transition-colors"
                     >
                       <svg
                         className="w-3.5 h-3.5"
@@ -194,7 +198,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                         e.stopPropagation();
                         setIdToDelete(p.id);
                       }}
-                      className="p-1.5 hover:text-red-500 hover:bg-red-500/5 rounded-lg transition-colors"
+                      className="p-1.5 text-text-muted hover:text-accent-danger hover:bg-accent-danger/10 rounded-lg transition-colors"
                     >
                       <svg
                         className="w-3.5 h-3.5"
@@ -216,27 +220,22 @@ export const Navigation: React.FC<NavigationProps> = ({
             </div>
           ))}
           {projects.length === 0 && (
-            <div className="text-[10px] text-zinc-700 text-center py-8 uppercase tracking-[0.2em] font-bold">
+            <div className="text-[10px] text-text-muted text-center py-8 uppercase tracking-[0.2em] font-bold">
               No projects
             </div>
           )}
         </nav>
 
-        <div className="mt-4 pt-4 border-t border-zinc-900">
+        <div className="mt-4 pt-4 border-t border-border-control">
           <button
             onClick={() => onViewChange('timer')}
             className={`flex items-center space-x-3 px-3 py-3 rounded-xl transition-all w-full text-left ${
               currentView === 'timer'
-                ? 'bg-zinc-900 text-white'
-                : 'text-zinc-600 hover:text-zinc-300 hover:bg-zinc-900/30'
+                ? 'bg-surface-card text-text-primary'
+                : 'text-text-muted hover:text-text-primary hover:bg-surface-card/60'
             }`}
           >
-            <svg
-              className="w-5 h-5 opacity-70"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"

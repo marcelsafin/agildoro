@@ -66,7 +66,7 @@ function App() {
   const activeTask = projects.flatMap((p) => p.tasks).find((t) => t.id === activeTaskId);
 
   return (
-    <div className="flex h-screen bg-black text-zinc-100 font-sans selection:bg-blue-500/30">
+    <div className="flex min-h-screen bg-surface-canvas text-text-primary font-sans selection:bg-accent-focus/30">
       <Navigation
         projects={projects}
         activeProjectId={activeProjectId}
@@ -82,7 +82,7 @@ function App() {
         isOpen={isSidebarOpen}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative transition-all duration-300">
+      <main className="flex-1 flex flex-col min-w-0 min-h-screen relative transition-all duration-300">
         {/* Mini Timer Overlay */}
         {currentView !== 'timer' && timer.isActive && (
           <MiniTimer
@@ -95,7 +95,9 @@ function App() {
 
         <Suspense
           fallback={
-            <div className="flex items-center justify-center h-full text-zinc-500">Loading...</div>
+            <div className="flex items-center justify-center flex-1 min-h-[60vh] text-text-muted">
+              Loading...
+            </div>
           }
         >
           {currentView === 'kanban' ? (
@@ -125,8 +127,8 @@ function App() {
                 activeTaskId={activeTaskId}
               />
             ) : (
-              <div className="flex flex-col items-center justify-center h-full text-zinc-500 space-y-4">
-                <p className="text-zinc-400">Select a project to get started</p>
+              <div className="flex flex-col items-center justify-center flex-1 min-h-[60vh] p-6 pb-24 md:pb-6 text-text-muted space-y-4">
+                <p className="text-text-secondary">Select a project to get started</p>
                 <button
                   onClick={() => setIsModalOpen(true)}
                   className="px-4 py-2 bg-blue-600 rounded hover:bg-blue-500 text-white text-sm"

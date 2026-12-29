@@ -144,46 +144,48 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
   }, [project.timeSpentMinutes, project.totalTimeMinutes, currentSessionMinutes]);
 
   return (
-    <div className="h-full flex flex-col p-6">
+    <div className="min-h-full flex flex-col p-4 sm:p-6 pb-24 md:pb-6">
       {/* Header / Stats */}
       <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-light text-white tracking-tight">{project.title}</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-light text-text-primary tracking-tight break-words">
+            {project.title}
+          </h1>
+          <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <div className="h-1.5 w-24 bg-surface-card rounded-full overflow-hidden">
               <div
-                className={`h-full ${percentUsed > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
+                className={`h-full ${percentUsed > 90 ? 'bg-accent-danger' : 'bg-accent-focus'}`}
                 style={{ width: `${percentUsed}%` }}
               />
             </div>
-            <span className="text-xs text-zinc-500 font-mono">{statsString}</span>
+            <span className="text-xs text-text-muted font-mono">{statsString}</span>
           </div>
         </div>
       </div>
 
       {/* Board */}
-      <div className="flex-1 flex gap-4 overflow-x-auto pb-4">
+      <div className="flex-1 flex flex-col md:flex-row gap-4 md:overflow-x-auto pb-4">
         {COLUMNS.map((col) => {
           const tasks = project.tasks.filter((t) => t.status === col.id);
 
           return (
             <div
               key={col.id}
-              className={`flex-1 min-w-[320px] flex flex-col rounded-lg bg-zinc-900/50 border transition-colors ${dragOverColumn === col.id ? 'border-blue-500/30 bg-blue-500/5' : 'border-zinc-800/50'}`}
+              className={`w-full md:flex-1 md:min-w-[260px] lg:min-w-[300px] flex flex-col rounded-lg bg-surface-elevated border transition-colors ${dragOverColumn === col.id ? 'border-border-focus bg-accent-focus/5' : 'border-border-control'}`}
               onDragOver={(e) => handleDragOver(e, col.id)}
               onDrop={(e) => handleDrop(e, col.id)}
             >
-              <div className="p-3 border-b border-zinc-800/50 flex justify-between items-center">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <div className="p-3 border-b border-border-control flex justify-between items-center">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   {col.label}
                 </h3>
-                <span className="text-xs text-zinc-600 font-mono">{tasks.length}</span>
+                <span className="text-xs text-text-muted font-mono">{tasks.length}</span>
               </div>
 
-              <div className="flex-1 p-2 space-y-2 overflow-y-auto relative">
+              <div className="flex-1 p-2 space-y-2 md:overflow-y-auto relative">
                 {tasks.length === 0 && draggedTaskId && (
                   <div
-                    className={`h-24 border-2 border-dashed rounded flex items-center justify-center text-sm transition-all duration-300 ${dragOverColumn === col.id ? 'border-blue-500/50 bg-blue-500/5 text-blue-400' : 'border-zinc-800/50 text-zinc-700'}`}
+                    className={`h-24 border-2 border-dashed rounded flex items-center justify-center text-sm transition-all duration-300 ${dragOverColumn === col.id ? 'border-border-focus bg-accent-focus/5 text-accent-focus' : 'border-border-control text-text-muted'}`}
                   >
                     Drop me here
                   </div>
@@ -193,7 +195,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                   <React.Fragment key={task.id}>
                     {/* Drop Indicator Before */}
                     {dropIndicator?.taskId === task.id && dropIndicator.position === 'before' && (
-                      <div className="h-0.5 w-full bg-blue-500 rounded-full my-1 animate-pulse" />
+                      <div className="h-0.5 w-full bg-accent-focus rounded-full my-1 animate-pulse" />
                     )}
 
                     <div
@@ -201,9 +203,9 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       onDragStart={(e) => handleDragStart(e, task.id)}
                       onDragEnd={() => setDraggedTaskId(null)}
                       onDragOver={(e) => handleTaskDragOver(e, task, col.id)}
-                      className={`group bg-zinc-900 border border-zinc-800 p-3 rounded hover:border-zinc-700 cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
+                      className={`group bg-surface-card border border-border-control p-3 rounded hover:border-border-focus cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
                     >
-                      <div className="flex justify-between items-start mb-2">
+                      <div className="flex justify-between items-start mb-2 gap-2">
                         {editingId === task.id ? (
                           <input
                             autoFocus
@@ -215,12 +217,12 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                               if (e.key === 'Enter') saveEditing(task.id);
                               if (e.key === 'Escape') setEditingId(null);
                             }}
-                            className="text-sm bg-zinc-950 text-white w-full border border-blue-500 rounded px-1 outline-none"
+                            className="text-sm bg-surface-elevated text-text-primary w-full border border-border-focus rounded px-1 outline-none"
                           />
                         ) : (
                           <p
                             onClick={() => startEditing(task.id, task.title)}
-                            className="text-sm text-zinc-200 leading-snug cursor-text hover:text-white"
+                            className="text-sm text-text-primary leading-snug cursor-text hover:text-white break-words min-w-0"
                           >
                             {task.title}
                           </p>
@@ -228,7 +230,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
                         <button
                           onClick={() => onDelete(task.id)}
-                          className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 ml-2"
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-text-muted hover:text-accent-danger ml-2 flex-shrink-0"
                         >
                           &times;
                         </button>
@@ -241,10 +243,10 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                             <div key={st.id} className="flex items-center gap-2 text-xs group/sub">
                               <button
                                 onClick={() => onToggleSubtask(task.id, st.id)}
-                                className={`w-3 h-3 border rounded-sm flex items-center justify-center ${st.completed ? 'bg-zinc-700 border-zinc-700' : 'border-zinc-600'}`}
+                                className={`w-3.5 h-3.5 flex-shrink-0 border rounded-sm flex items-center justify-center ${st.completed ? 'bg-accent-focus border-accent-focus text-surface-canvas' : 'border-border-control'}`}
                               >
                                 {st.completed && (
-                                  <svg className="w-2 h-2 text-white" viewBox="0 0 24 24">
+                                  <svg className="w-2.5 h-2.5" viewBox="0 0 24 24">
                                     <path
                                       fill="currentColor"
                                       d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
@@ -264,12 +266,12 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                                     if (e.key === 'Enter') saveEditing(task.id, st.id);
                                     if (e.key === 'Escape') setEditingId(null);
                                   }}
-                                  className="flex-1 bg-zinc-950 text-white border border-blue-500 rounded px-1 outline-none"
+                                  className="flex-1 bg-surface-elevated text-text-primary border border-border-focus rounded px-1 outline-none"
                                 />
                               ) : (
                                 <span
                                   onClick={() => startEditing(st.id, st.title)}
-                                  className={`flex-1 truncate cursor-text hover:text-zinc-300 ${st.completed ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}
+                                  className={`flex-1 break-words min-w-0 cursor-text hover:text-text-primary ${st.completed ? 'text-text-muted line-through' : 'text-text-secondary'}`}
                                 >
                                   {st.title}
                                 </span>
@@ -277,7 +279,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
                               <button
                                 onClick={() => onDeleteSubtask(task.id, st.id)}
-                                className="opacity-0 group-hover/sub:opacity-100 text-[10px] text-zinc-600 hover:text-red-400"
+                                className="opacity-0 group-hover/sub:opacity-100 focus:opacity-100 text-[10px] text-text-muted hover:text-accent-danger flex-shrink-0"
                               >
                                 x
                               </button>
@@ -286,7 +288,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
                           {addingSubtaskId === task.id && (
                             <div className="flex items-center gap-2 mt-1 animate-in fade-in zoom-in-95 duration-200">
-                              <div className="w-3 h-3 border border-zinc-700 rounded-sm border-dashed"></div>
+                              <div className="w-3.5 h-3.5 flex-shrink-0 border border-border-control rounded-sm border-dashed"></div>
                               <input
                                 autoFocus
                                 type="text"
@@ -298,7 +300,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                                   if (e.key === 'Escape') setAddingSubtaskId(null);
                                 }}
                                 onBlur={() => setAddingSubtaskId(null)}
-                                className="flex-1 bg-transparent text-xs text-white placeholder:text-zinc-600 outline-none"
+                                className="flex-1 bg-transparent text-xs text-text-primary placeholder:text-text-muted outline-none"
                               />
                             </div>
                           )}
@@ -306,8 +308,8 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       )}
 
                       {/* Actions */}
-                      <div className="mt-3 flex items-center justify-between pt-2 border-t border-zinc-800/50">
-                        <div className="flex gap-2">
+                      <div className="mt-3 flex items-center justify-between pt-2 border-t border-border-control">
+                        <div className="flex gap-2 flex-wrap">
                           {col.id === 'in-progress' && (
                             <button
                               onClick={() => !activeTaskId && onStartFocus(task.id)}
@@ -319,8 +321,8 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                               }
                               className={`text-[10px] uppercase font-bold flex items-center gap-1 ${
                                 activeTaskId && activeTaskId !== task.id
-                                  ? 'text-zinc-600 cursor-not-allowed'
-                                  : 'text-blue-500 hover:text-blue-400'
+                                  ? 'text-text-muted cursor-not-allowed'
+                                  : 'text-accent-focus hover:text-text-primary'
                               }`}
                             >
                               <svg
@@ -344,7 +346,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                               setAddingSubtaskId(task.id);
                               setSubtaskTitle('');
                             }}
-                            className="text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300"
+                            className="text-[10px] uppercase font-bold text-text-muted hover:text-text-primary"
                           >
                             + Sub
                           </button>
@@ -353,7 +355,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                     </div>
                     {/* Drop Indicator After */}
                     {dropIndicator?.taskId === task.id && dropIndicator.position === 'after' && (
-                      <div className="h-0.5 w-full bg-blue-500 rounded-full my-1 animate-pulse" />
+                      <div className="h-0.5 w-full bg-accent-focus rounded-full my-1 animate-pulse" />
                     )}
                   </React.Fragment>
                 ))}
@@ -361,7 +363,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
               {/* Add Task Button at Bottom of To Do */}
               {col.id === 'todo' && (
-                <div className="p-3 border-t border-zinc-800/50 bg-zinc-900/30">
+                <div className="p-3 border-t border-border-control bg-surface-elevated">
                   {isAdding ? (
                     <form onSubmit={handleSubmit} className="space-y-2">
                       <input
@@ -370,7 +372,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                         value={newTaskTitle}
                         onChange={(e) => setNewTaskTitle(e.target.value)}
                         placeholder="Task title..."
-                        className="w-full bg-zinc-950 border border-blue-500/50 rounded p-2 text-sm text-white outline-none"
+                        className="w-full bg-surface-canvas border border-border-focus rounded p-2 text-sm text-text-primary placeholder:text-text-muted outline-none"
                       />
                       <div className="flex gap-2">
                         <button
@@ -382,7 +384,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsAdding(false)}
-                          className="flex-1 bg-zinc-800 text-xs text-zinc-400 py-1.5 rounded hover:bg-zinc-700"
+                          className="flex-1 bg-surface-card border border-border-control text-xs text-text-secondary py-1.5 rounded hover:text-text-primary"
                         >
                           Cancel
                         </button>
@@ -391,7 +393,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                   ) : (
                     <button
                       onClick={() => setIsAdding(true)}
-                      className="w-full py-2 text-xs text-zinc-500 border border-dashed border-zinc-800 rounded hover:border-zinc-700 hover:text-zinc-400 hover:bg-zinc-900 transition-all"
+                      className="w-full py-2 text-xs text-text-muted border border-dashed border-border-control rounded hover:border-border-focus hover:text-text-primary hover:bg-surface-card transition-all"
                     >
                       + Add Task
                     </button>

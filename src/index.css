@@ -1,5 +1,26 @@
 @import 'tailwindcss';
 
+@theme {
+  /* Surface tokens */
+  --color-surface-canvas: #000000;
+  --color-surface-elevated: #09090b;
+  --color-surface-card: #18181b;
+
+  /* Text tokens (WCAG 2.2 AA >= 4.5:1) */
+  --color-text-primary: #f4f4f5;
+  --color-text-secondary: #d4d4d8;
+  --color-text-muted: #a1a1aa;
+
+  /* Border tokens (WCAG 2.2 AA >= 3.0:1) */
+  --color-border-control: #71717a;
+  --color-border-focus: #60a5fa;
+
+  /* Semantic accent tokens */
+  --color-accent-focus: #60a5fa;
+  --color-accent-rest: #34d399;
+  --color-accent-danger: #f87171;
+}
+
 /* Hide number spinners */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {

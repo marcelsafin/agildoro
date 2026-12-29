@@ -11,15 +11,15 @@ export const MiniTimer: React.FC<MiniTimerProps> = ({ timeLeft, mode, isActive, 
   return (
     <button
       onClick={onClick}
-      className="fixed top-6 right-8 z-50 flex items-center space-x-4 px-5 py-2.5 rounded-full border border-zinc-800 bg-black/60 backdrop-blur-xl transition-all duration-500 hover:border-zinc-700 hover:bg-zinc-900/50 group active:scale-95 cursor-pointer"
+      className="fixed top-4 right-4 sm:top-6 sm:right-8 z-50 flex items-center space-x-4 px-5 py-2.5 rounded-full border border-border-control bg-surface-canvas/90 backdrop-blur-xl transition-all duration-500 hover:border-border-focus hover:bg-surface-card group active:scale-95 cursor-pointer"
     >
       <div
-        className={`w-2 h-2 rounded-full transition-all duration-500 ${isActive ? 'animate-pulse' : ''} ${mode === 'work' ? 'bg-blue-500' : 'bg-emerald-500'}`}
+        className={`w-2 h-2 rounded-full transition-all duration-500 ${isActive ? 'animate-pulse' : ''} ${mode === 'work' ? 'bg-accent-focus' : 'bg-accent-rest'}`}
       />
-      <span className="font-light text-base tabular-nums text-white tracking-tight">
+      <span className="font-light text-base tabular-nums text-text-primary tracking-tight">
         {formatTime(timeLeft)}
       </span>
-      <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-zinc-600 group-hover:text-zinc-400 transition-colors">
+      <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-text-muted group-hover:text-text-primary transition-colors">
         {mode === 'work' ? 'Focus' : 'Break'}
       </span>
     </button>
