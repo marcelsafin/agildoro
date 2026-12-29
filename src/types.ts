@@ -54,6 +54,8 @@ export interface KanbanViewProps {
   onMoveTask: (taskId: string, newStatus: TaskStatus, targetIndex: number) => void;
   onUpdateTaskTitle: (taskId: string, newTitle: string) => void;
   onUpdateSubtaskTitle: (taskId: string, subtaskId: string, newTitle: string) => void;
+  onUpdateProjectTitle: (projectId: string, newTitle: string) => void;
+  onDeleteProject: (projectId: string) => void;
   currentSessionMinutes?: number;
   activeTaskId?: string | null;
 }

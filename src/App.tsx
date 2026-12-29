@@ -109,6 +109,8 @@ function App() {
                 onDeleteSubtask={deleteSubtask}
                 onUpdateTaskTitle={updateTaskTitle}
                 onUpdateSubtaskTitle={updateSubtaskTitle}
+                onUpdateProjectTitle={updateProjectTitle}
+                onDeleteProject={deleteProject}
                 onStartFocus={handleStartFocus}
                 onMoveTask={(taskId, newStatus, targetIndex) => {
                   if (taskId === activeTaskId && newStatus === 'done') {

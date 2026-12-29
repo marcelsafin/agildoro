@@ -1,5 +1,6 @@
 import React from 'react';
 import { TaskStatus, KanbanViewProps } from '../types';
+import { ConfirmModal } from './ConfirmModal';
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'todo', label: 'To Do' },
@@ -19,11 +20,26 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
   onMoveTask,
   onUpdateTaskTitle,
   onUpdateSubtaskTitle,
+  onUpdateProjectTitle,
+  onDeleteProject,
   currentSessionMinutes,
   activeTaskId,
 }) => {
   const [newTaskTitle, setNewTaskTitle] = React.useState('');
   const [isAdding, setIsAdding] = React.useState(false);
+
+  // Mobile segmented column state
+  const [mobileColumn, setMobileColumn] = React.useState<TaskStatus>('todo');
+
+  // Mobile project header rename & delete state
+  const [isEditingProjectTitle, setIsEditingProjectTitle] = React.useState(false);
+  const [projectTitleValue, setProjectTitleValue] = React.useState('');
+  const [isDeleteProjectModalOpen, setIsDeleteProjectModalOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsEditingProjectTitle(false);
+    setProjectTitleValue('');
+  }, [project.id]);
 
   // Inline editing state
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -38,6 +54,24 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     taskId: string;
     position: 'before' | 'after';
   } | null>(null);
+
+  const startEditingProjectTitle = () => {
+    setIsEditingProjectTitle(true);
+    setProjectTitleValue(project.title);
+  };
+
+  const saveProjectTitle = () => {
+    if (projectTitleValue.trim()) {
+      onUpdateProjectTitle(project.id, projectTitleValue.trim());
+    }
+    setIsEditingProjectTitle(false);
+    setProjectTitleValue('');
+  };
+
+  const handleQuickMove = (taskId: string, targetStatus: TaskStatus) => {
+    const targetIndex = project.tasks.filter((t) => t.status === targetStatus).length;
+    onMoveTask(taskId, targetStatus, targetIndex);
+  };
 
   const startEditing = (id: string, currentTitle: string) => {
     setEditingId(id);
@@ -144,43 +178,151 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
   }, [project.timeSpentMinutes, project.totalTimeMinutes, currentSessionMinutes]);
 
   return (
-    <div className="h-full flex flex-col p-6">
+    <div className="h-full flex flex-col px-4 pt-5 pb-24 md:p-6">
+      <ConfirmModal
+        isOpen={isDeleteProjectModalOpen}
+        onClose={() => setIsDeleteProjectModalOpen(false)}
+        onConfirm={() => onDeleteProject(project.id)}
+        title="Delete Project"
+        message="Are you sure you want to delete this project? This will remove all tasks and session history permanently."
+        confirmLabel="Delete Project"
+        isDestructive
+      />
+
       {/* Header / Stats */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-light text-white tracking-tight">{project.title}</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
-              <div
-                className={`h-full ${percentUsed > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
-                style={{ width: `${percentUsed}%` }}
-              />
-            </div>
-            <span className="text-xs text-zinc-500 font-mono">{statsString}</span>
+      <div className="mb-4 md:mb-6">
+        <div className="flex items-center justify-between gap-2">
+          {isEditingProjectTitle ? (
+            <input
+              autoFocus
+              type="text"
+              aria-label="Project title"
+              value={projectTitleValue}
+              onChange={(e) => setProjectTitleValue(e.target.value)}
+              onBlur={saveProjectTitle}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveProjectTitle();
+                if (e.key === 'Escape') setIsEditingProjectTitle(false);
+              }}
+              className="flex-1 min-w-0 bg-zinc-950 text-white text-xl md:text-2xl font-semibold md:font-light tracking-tight border border-blue-500 rounded-lg px-2.5 py-1 outline-none"
+            />
+          ) : (
+            <h1
+              onClick={startEditingProjectTitle}
+              title="Tap to rename project"
+              className="text-[22px] md:text-2xl font-semibold md:font-light text-white tracking-tight truncate cursor-text hover:text-zinc-200 transition-colors"
+            >
+              {project.title}
+            </h1>
+          )}
+
+          {/* Mobile Project Rename & Delete Actions */}
+          <div className="flex md:hidden items-center gap-0.5 flex-shrink-0 -mr-2">
+            <button
+              type="button"
+              onClick={startEditingProjectTitle}
+              aria-label="Rename project"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition-colors"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsDeleteProjectModalOpen(true)}
+              aria-label="Delete project"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-900 transition-colors"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                />
+              </svg>
+            </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 mt-2 md:mt-1">
+          <div className="h-1.5 w-28 md:w-24 bg-zinc-800 rounded-full overflow-hidden">
+            <div
+              className={`h-full ${percentUsed > 90 ? 'bg-red-500' : 'bg-blue-500'}`}
+              style={{ width: `${percentUsed}%` }}
+            />
+          </div>
+          <span className="text-xs text-zinc-500 font-mono">{statsString}</span>
         </div>
       </div>
 
+      {/* Mobile Segmented Column Switcher */}
+      <div
+        role="tablist"
+        aria-label="Kanban columns"
+        className="md:hidden w-full grid grid-cols-3 p-1 mb-4 bg-zinc-900/70 border border-zinc-800/80 rounded-xl flex-shrink-0"
+      >
+        {COLUMNS.map((col) => {
+          const count = project.tasks.filter((t) => t.status === col.id).length;
+          const isSelected = mobileColumn === col.id;
+          return (
+            <button
+              key={col.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setMobileColumn(col.id)}
+              className={`py-2 px-2 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 ${
+                isSelected
+                  ? 'font-semibold text-white bg-zinc-800 shadow-sm'
+                  : 'font-medium text-zinc-500 hover:text-zinc-300'
+              }`}
+            >
+              <span>{col.label}</span>
+              <span className={`font-mono ${isSelected ? 'text-zinc-300' : 'text-zinc-600'}`}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Board */}
-      <div className="flex-1 flex gap-4 overflow-x-auto pb-4">
+      <div className="flex-1 flex gap-4 overflow-x-hidden md:overflow-x-auto pb-2 md:pb-4 min-h-0">
         {COLUMNS.map((col) => {
           const tasks = project.tasks.filter((t) => t.status === col.id);
 
           return (
             <div
               key={col.id}
-              className={`flex-1 min-w-[320px] flex flex-col rounded-lg bg-zinc-900/50 border transition-colors ${dragOverColumn === col.id ? 'border-blue-500/30 bg-blue-500/5' : 'border-zinc-800/50'}`}
+              className={`${col.id === mobileColumn ? 'flex' : 'hidden md:flex'} w-full md:flex-1 md:min-w-[320px] flex-col rounded-2xl md:rounded-lg bg-zinc-900/50 border transition-colors ${dragOverColumn === col.id ? 'border-blue-500/30 bg-blue-500/5' : 'border-zinc-800/70 md:border-zinc-800/50'}`}
               onDragOver={(e) => handleDragOver(e, col.id)}
               onDrop={(e) => handleDrop(e, col.id)}
             >
-              <div className="p-3 border-b border-zinc-800/50 flex justify-between items-center">
+              <div className="hidden md:flex p-3 border-b border-zinc-800/50 justify-between items-center">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                   {col.label}
                 </h3>
                 <span className="text-xs text-zinc-600 font-mono">{tasks.length}</span>
               </div>
 
-              <div className="flex-1 p-2 space-y-2 overflow-y-auto relative">
+              <div className="flex-1 p-3 md:p-2 space-y-3 md:space-y-2 overflow-y-auto relative">
                 {tasks.length === 0 && draggedTaskId && (
                   <div
                     className={`h-24 border-2 border-dashed rounded flex items-center justify-center text-sm transition-all duration-300 ${dragOverColumn === col.id ? 'border-blue-500/50 bg-blue-500/5 text-blue-400' : 'border-zinc-800/50 text-zinc-700'}`}
@@ -201,9 +343,9 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       onDragStart={(e) => handleDragStart(e, task.id)}
                       onDragEnd={() => setDraggedTaskId(null)}
                       onDragOver={(e) => handleTaskDragOver(e, task, col.id)}
-                      className={`group bg-zinc-900 border border-zinc-800 p-3 rounded hover:border-zinc-700 cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
+                      className={`group bg-zinc-900 border border-zinc-800 p-3.5 md:p-3 rounded-xl md:rounded hover:border-zinc-700 cursor-move shadow-sm active:cursor-grabbing relative transition-all duration-300 ${draggedTaskId === task.id ? 'opacity-20 scale-95' : 'opacity-100'}`}
                     >
-                      <div className="flex justify-between items-start mb-2">
+                      <div className="flex justify-between items-start gap-2 mb-2">
                         {editingId === task.id ? (
                           <input
                             autoFocus
@@ -220,15 +362,17 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                         ) : (
                           <p
                             onClick={() => startEditing(task.id, task.title)}
-                            className="text-sm text-zinc-200 leading-snug cursor-text hover:text-white"
+                            className="text-sm font-medium md:font-normal text-zinc-100 md:text-zinc-200 leading-snug cursor-text hover:text-white flex-1 min-w-0"
                           >
                             {task.title}
                           </p>
                         )}
 
                         <button
+                          type="button"
+                          aria-label={`Delete task ${task.title}`}
                           onClick={() => onDelete(task.id)}
-                          className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 ml-2"
+                          className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center -mr-2.5 -mt-2.5 md:mr-0 md:mt-0 md:ml-2 text-zinc-500 md:text-zinc-600 hover:text-red-400 transition-colors flex-shrink-0"
                         >
                           &times;
                         </button>
@@ -236,15 +380,23 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
 
                       {/* Subtasks */}
                       {(task.subtasks.length > 0 || addingSubtaskId === task.id) && (
-                        <div className="space-y-1 mt-3 pl-0.5">
+                        <div className="space-y-0.5 md:space-y-1 mt-2 md:mt-3 pl-0.5">
                           {task.subtasks.map((st) => (
-                            <div key={st.id} className="flex items-center gap-2 text-xs group/sub">
+                            <div
+                              key={st.id}
+                              className="min-h-[44px] md:min-h-0 flex items-center gap-2 text-xs group/sub"
+                            >
                               <button
+                                type="button"
+                                aria-label={`Toggle subtask ${st.title}`}
                                 onClick={() => onToggleSubtask(task.id, st.id)}
-                                className={`w-3 h-3 border rounded-sm flex items-center justify-center ${st.completed ? 'bg-zinc-700 border-zinc-700' : 'border-zinc-600'}`}
+                                className={`w-4 h-4 md:w-3 md:h-3 border rounded-sm flex items-center justify-center flex-shrink-0 ${st.completed ? 'bg-blue-600 border-blue-600 md:bg-zinc-700 md:border-zinc-700' : 'border-zinc-600'}`}
                               >
                                 {st.completed && (
-                                  <svg className="w-2 h-2 text-white" viewBox="0 0 24 24">
+                                  <svg
+                                    className="w-2.5 h-2.5 md:w-2 md:h-2 text-white"
+                                    viewBox="0 0 24 24"
+                                  >
                                     <path
                                       fill="currentColor"
                                       d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
@@ -269,17 +421,19 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                               ) : (
                                 <span
                                   onClick={() => startEditing(st.id, st.title)}
-                                  className={`flex-1 truncate cursor-text hover:text-zinc-300 ${st.completed ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}
+                                  className={`flex-1 truncate cursor-text hover:text-zinc-300 ${st.completed ? 'text-zinc-500 md:text-zinc-600 line-through' : 'text-zinc-300 md:text-zinc-400'}`}
                                 >
                                   {st.title}
                                 </span>
                               )}
 
                               <button
+                                type="button"
+                                aria-label={`Delete subtask ${st.title}`}
                                 onClick={() => onDeleteSubtask(task.id, st.id)}
-                                className="opacity-0 group-hover/sub:opacity-100 text-[10px] text-zinc-600 hover:text-red-400"
+                                className="opacity-100 md:opacity-0 md:group-hover/sub:opacity-100 focus-visible:opacity-100 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center -mr-2.5 md:mr-0 text-xs md:text-[10px] text-zinc-500 md:text-zinc-600 hover:text-red-400 transition-colors flex-shrink-0"
                               >
-                                x
+                                &times;
                               </button>
                             </div>
                           ))}
@@ -306,10 +460,11 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                       )}
 
                       {/* Actions */}
-                      <div className="mt-3 flex items-center justify-between pt-2 border-t border-zinc-800/50">
-                        <div className="flex gap-2">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-zinc-800/50">
+                        <div className="flex items-center gap-3 md:gap-2">
                           {col.id === 'in-progress' && (
                             <button
+                              type="button"
                               onClick={() => !activeTaskId && onStartFocus(task.id)}
                               disabled={!!activeTaskId && activeTaskId !== task.id}
                               title={
@@ -317,14 +472,14 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                                   ? 'Complete current session first'
                                   : 'Start Focus Session'
                               }
-                              className={`text-[10px] uppercase font-bold flex items-center gap-1 ${
+                              className={`text-[11px] md:text-[10px] uppercase font-bold flex items-center gap-1 py-1 ${
                                 activeTaskId && activeTaskId !== task.id
                                   ? 'text-zinc-600 cursor-not-allowed'
                                   : 'text-blue-500 hover:text-blue-400'
                               }`}
                             >
                               <svg
-                                className="w-3 h-3"
+                                className="w-3.5 h-3.5 md:w-3 md:h-3"
                                 fill="none"
                                 stroke="currentColor"
                                 viewBox="0 0 24 24"
@@ -340,14 +495,55 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                             </button>
                           )}
                           <button
+                            type="button"
                             onClick={() => {
                               setAddingSubtaskId(task.id);
                               setSubtaskTitle('');
                             }}
-                            className="text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300"
+                            className="text-[11px] md:text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300 py-1"
                           >
                             + Sub
                           </button>
+                        </div>
+
+                        {/* One-tap Status Progression Actions */}
+                        <div className="flex items-center gap-1.5">
+                          {col.id === 'todo' && (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickMove(task.id, 'in-progress')}
+                              className="px-2.5 py-1.5 rounded-md bg-blue-500/15 text-blue-400 hover:bg-blue-500/25 text-xs font-medium transition-colors"
+                            >
+                              Move to Active &rarr;
+                            </button>
+                          )}
+                          {col.id === 'in-progress' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickMove(task.id, 'todo')}
+                                className="px-2 py-1.5 rounded-md bg-zinc-800/70 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 text-xs font-medium transition-colors"
+                              >
+                                &larr; To Do
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickMove(task.id, 'done')}
+                                className="px-2.5 py-1.5 rounded-md bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 text-xs font-medium transition-colors"
+                              >
+                                Done &#10003;
+                              </button>
+                            </>
+                          )}
+                          {col.id === 'done' && (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickMove(task.id, 'in-progress')}
+                              className="px-2.5 py-1.5 rounded-md bg-zinc-800/70 text-zinc-300 hover:text-white hover:bg-zinc-800 text-xs font-medium transition-colors"
+                            >
+                              &larr; Active
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -390,8 +586,9 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                     </form>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => setIsAdding(true)}
-                      className="w-full py-2 text-xs text-zinc-500 border border-dashed border-zinc-800 rounded hover:border-zinc-700 hover:text-zinc-400 hover:bg-zinc-900 transition-all"
+                      className="w-full py-3 md:py-2 text-xs font-medium text-zinc-400 md:text-zinc-500 border border-dashed border-zinc-700/80 md:border-zinc-800 rounded-xl md:rounded hover:border-zinc-500 md:hover:border-zinc-700 hover:text-zinc-200 md:hover:text-zinc-400 hover:bg-zinc-900 transition-all"
                     >
                       + Add Task
                     </button>
