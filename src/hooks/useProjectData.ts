@@ -82,6 +82,7 @@ export const useProjectData = () => {
       status: 'todo',
       createdAt: Date.now(),
       subtasks: [],
+      timeSpentMinutes: 0,
     };
     updateActiveProject((p) => ({ ...p, tasks: [...p.tasks, newTask] }));
   };
@@ -204,11 +205,20 @@ export const useProjectData = () => {
     }
   };
 
-  const addTimeBudget = (minutes: number) => {
-    updateActiveProject((p) => ({
-      ...p,
-      timeSpentMinutes: p.timeSpentMinutes + minutes,
-    }));
+  const logTaskTime = (taskId: string, minutes: number) => {
+    if (!taskId || minutes <= 0) return;
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (!p.tasks.some((t) => t.id === taskId)) return p;
+        return {
+          ...p,
+          timeSpentMinutes: p.timeSpentMinutes + minutes,
+          tasks: p.tasks.map((t) =>
+            t.id === taskId ? { ...t, timeSpentMinutes: (t.timeSpentMinutes ?? 0) + minutes } : t
+          ),
+        };
+      })
+    );
   };
 
   return {
@@ -229,6 +239,6 @@ export const useProjectData = () => {
     updateTaskTitle,
     updateSubtaskTitle,
     moveTask,
-    addTimeBudget,
+    logTaskTime,
   };
 };

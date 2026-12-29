@@ -1,5 +1,6 @@
 import React from 'react';
 import { TaskStatus, KanbanViewProps } from '../types';
+import { formatDuration } from '../utils/formatTime';
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'todo', label: 'To Do' },
@@ -129,15 +130,8 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
     const spentMinutes = project.timeSpentMinutes + (currentSessionMinutes || 0);
     const totalMinutes = project.totalTimeMinutes;
 
-    const formatTime = (minutes: number) => {
-      const d = Math.floor(minutes / (24 * 60));
-      const h = Math.floor((minutes % (24 * 60)) / 60);
-      if (d > 0) return `${d}d ${h}h`;
-      return `${Math.round(h * 10) / 10}h`;
-    };
-
-    const spentStr = formatTime(spentMinutes);
-    const totalStr = formatTime(totalMinutes);
+    const spentStr = formatDuration(spentMinutes);
+    const totalStr = formatDuration(totalMinutes);
 
     const percent = Math.min(100, (spentMinutes / totalMinutes) * 100);
     return { statsString: `${spentStr} / ${totalStr}`, percentUsed: percent };
@@ -310,18 +304,15 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                         <div className="flex gap-2">
                           {col.id === 'in-progress' && (
                             <button
-                              onClick={() => !activeTaskId && onStartFocus(task.id)}
-                              disabled={!!activeTaskId && activeTaskId !== task.id}
+                              onClick={() => onStartFocus(task.id)}
                               title={
-                                activeTaskId && activeTaskId !== task.id
-                                  ? 'Complete current session first'
-                                  : 'Start Focus Session'
+                                activeTaskId === task.id
+                                  ? 'Return to active focus session'
+                                  : activeTaskId
+                                    ? 'Switch focus to this task'
+                                    : 'Start Focus Session'
                               }
-                              className={`text-[10px] uppercase font-bold flex items-center gap-1 ${
-                                activeTaskId && activeTaskId !== task.id
-                                  ? 'text-zinc-600 cursor-not-allowed'
-                                  : 'text-blue-500 hover:text-blue-400'
-                              }`}
+                              className="text-[10px] uppercase font-bold flex items-center gap-1 text-blue-500 hover:text-blue-400 cursor-pointer"
                             >
                               <svg
                                 className="w-3 h-3"
@@ -344,11 +335,17 @@ export const KanbanView: React.FC<KanbanViewProps> = ({
                               setAddingSubtaskId(task.id);
                               setSubtaskTitle('');
                             }}
-                            className="text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300"
+                            className="text-[10px] uppercase font-bold text-zinc-500 hover:text-zinc-300 cursor-pointer"
                           >
                             + Sub
                           </button>
                         </div>
+
+                        {(task.timeSpentMinutes ?? 0) > 0 && (
+                          <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                            {formatDuration(task.timeSpentMinutes ?? 0)}
+                          </span>
+                        )}
                       </div>
                     </div>
                     {/* Drop Indicator After */}

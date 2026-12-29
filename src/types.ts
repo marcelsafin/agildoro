@@ -13,6 +13,7 @@ export interface Task {
   status: TaskStatus;
   createdAt: number;
   subtasks: Subtask[];
+  timeSpentMinutes?: number;
 }
 
 export interface Project {
@@ -62,6 +63,7 @@ export interface MiniTimerProps {
   timeLeft: number;
   mode: 'work' | 'break';
   isActive: boolean;
+  cycleComplete?: boolean;
   onClick: () => void;
 }
 
@@ -79,11 +81,16 @@ export interface NavigationProps {
 
 export interface TimerViewProps {
   activeTask?: Task;
+  activeProject?: Project;
   timeLeft: number;
   isActive: boolean;
   mode: 'work' | 'break';
   totalDuration: number;
+  cycleComplete: boolean;
+  lastLoggedMinutes: number;
   onToggleTimer: () => void;
+  onContinueFocus: () => void;
+  onMarkDone: () => void;
   onToggleSubtask?: (taskId: string, subtaskId: string) => void;
   onClearActiveTask?: () => void;
   onClose?: () => void;

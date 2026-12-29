@@ -8,9 +8,20 @@ export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProp
   const [mode, setMode] = useState<'work' | 'break'>('work');
   const [timeLeft, setTimeLeft] = useState(POMODORO_TIME);
   const [isActive, setIsActive] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
 
   const endTimeRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
+  const onSessionCompleteRef = useRef(onSessionComplete);
+  const onSequenceCompleteRef = useRef(onSequenceComplete);
+
+  useEffect(() => {
+    onSessionCompleteRef.current = onSessionComplete;
+  }, [onSessionComplete]);
+
+  useEffect(() => {
+    onSequenceCompleteRef.current = onSequenceComplete;
+  }, [onSequenceComplete]);
 
   const totalDuration = mode === 'work' ? POMODORO_TIME : SHORT_BREAK;
 
@@ -44,6 +55,7 @@ export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProp
 
       if (autoStart) {
         setIsActive(true);
+        setSessionKey((k) => k + 1);
         endTimeRef.current = Date.now() + POMODORO_TIME * 1000;
       }
     },
@@ -67,14 +79,15 @@ export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProp
           setTimeLeft(nextTime);
           endTimeRef.current = now + nextTime * 1000;
 
-          if (onSessionComplete) onSessionComplete(25);
+          if (onSessionCompleteRef.current) onSessionCompleteRef.current(25);
           if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
         } else {
           pauseTimer();
-          setTimeLeft(0);
+          setMode('work');
+          setTimeLeft(POMODORO_TIME);
 
           if ('vibrate' in navigator) navigator.vibrate([200, 100, 200, 100, 500]);
-          if (onSequenceComplete) onSequenceComplete();
+          if (onSequenceCompleteRef.current) onSequenceCompleteRef.current();
         }
       } else {
         rafRef.current = requestAnimationFrame(loop);
@@ -86,7 +99,7 @@ export const useTimer = ({ onSessionComplete, onSequenceComplete }: UseTimerProp
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isActive, mode, onSessionComplete, onSequenceComplete, pauseTimer]);
+  }, [isActive, mode, pauseTimer, sessionKey]);
 
   return {
     timeLeft,
