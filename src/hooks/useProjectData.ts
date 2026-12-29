@@ -177,22 +177,12 @@ export const useProjectData = () => {
       const taskToMove = prevTasks.find((t) => t.id === taskId);
       if (!taskToMove) return p;
 
-      const sourceStatus = taskToMove.status;
-      let finalIndex = targetIndex;
-
-      if (sourceStatus === newStatus) {
-        const colTasks = prevTasks.filter((t) => t.status === sourceStatus);
-        const sourceIndex = colTasks.findIndex((t) => t.id === taskId);
-        if (sourceIndex !== -1 && sourceIndex < targetIndex) {
-          finalIndex -= 1;
-        }
-      }
-
       const remainingTasks = prevTasks.filter((t) => t.id !== taskId);
       const otherColumnsTasks = remainingTasks.filter((t) => t.status !== newStatus);
       const targetColumnTasks = remainingTasks.filter((t) => t.status === newStatus);
 
       const updatedTask = { ...taskToMove, status: newStatus };
+      const finalIndex = targetIndex < 0 ? targetColumnTasks.length : targetIndex;
       const safeIndex = Math.max(0, Math.min(finalIndex, targetColumnTasks.length));
       targetColumnTasks.splice(safeIndex, 0, updatedTask);
 
